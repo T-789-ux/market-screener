@@ -1,43 +1,43 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Market Screener</title>
+  <title>สแกนหุ้นและคริปโต</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header><h1>Market Screener</h1></header>
+  <header><h1>สแกนหุ้นและคริปโต</h1></header>
   <main>
     <section class="panel">
       <div class="row">
-        <label>Screen <select id="preset"></select></label>
-        <label>Market <select id="market"></select></label>
-        <label>Timeframe <select id="interval"></select></label>
-        <label>Sort by <select id="sort"></select></label>
+        <label>ชุดเงื่อนไข <select id="preset"></select></label>
+        <label>ตลาด <select id="market"></select></label>
+        <label>ไทม์เฟรม <select id="interval"></select></label>
+        <label>เรียงตาม <select id="sort"></select></label>
       </div>
-      <h2>Conditions (all must match)</h2>
+      <h2>เงื่อนไข (ต้องผ่านทุกข้อ)</h2>
       <div id="conditions"></div>
       <div class="row">
-        <button id="add">+ Add condition</button>
-        <button id="run" class="primary">Run screen</button>
-        <label><input type="checkbox" id="auto"> Refresh every 60 s</label>
+        <button id="add">+ เพิ่มเงื่อนไข</button>
+        <button id="run" class="primary">สแกน</button>
+        <label><input type="checkbox" id="auto"> รีเฟรชทุก 60 วินาที</label>
         <span id="status" class="muted"></span>
       </div>
       <div class="row save">
-        <input id="name" placeholder="Name this screen">
-        <label><input type="checkbox" id="alert"> Alert me on new matches</label>
-        <button id="save">Save screen</button>
-        <button id="delete" hidden>Delete saved screen</button>
+        <input id="name" placeholder="ตั้งชื่อชุดเงื่อนไข">
+        <label><input type="checkbox" id="alert"> แจ้งเตือนเมื่อมีตัวใหม่เข้าเงื่อนไข</label>
+        <button id="save">บันทึก</button>
+        <button id="delete" hidden>ลบชุดที่บันทึกไว้</button>
       </div>
     </section>
     <section class="panel">
-      <h2>Alerts <span id="alert-info" class="muted"></span></h2>
-      <div class="row"><button id="check">Check alerts now</button><button id="clear">Clear</button></div>
+      <h2>การแจ้งเตือน <span id="alert-info" class="muted"></span></h2>
+      <div class="row"><button id="check">ตรวจตอนนี้</button><button id="clear">ล้าง</button></div>
       <ul id="alerts"></ul>
     </section>
     <section class="panel">
-      <h2>Results <span id="count"></span></h2>
+      <h2>ผลลัพธ์ <span id="count"></span></h2>
       <p id="note" class="muted"></p>
       <div class="table-wrap"><table id="results"></table></div>
     </section>

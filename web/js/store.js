@@ -33,7 +33,7 @@ export function recordHits(id, symbols) {
 
 export function addAlert(screen, symbols) {
   const d = load();
-  const a = { time: new Date().toLocaleString(), screen: screen.name, market: screen.market, symbols };
+  const a = { time: new Date().toLocaleString("th-TH"), screen: screen.name, market: screen.market, symbols };
   d.alerts = [a].concat(d.alerts).slice(0, 200);
   save(d);
   return a;

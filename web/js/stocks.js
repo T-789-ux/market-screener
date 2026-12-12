@@ -27,7 +27,7 @@ async function tvRows(market, interval) {
   };
   // text/plain keeps this a "simple" request, so the browser sends it without a CORS preflight.
   const r = await fetch(TV.replace("{region}", m.region), { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(`TradingView ${r.status}`);
+  if (!r.ok) throw new Error(`ดึงข้อมูล TradingView ไม่สำเร็จ (${r.status})`);
   const rows = [];
   for (const item of (await r.json()).data) {
     const d = Object.fromEntries(cols.map((c, i) => [c, item.d[i]]));
@@ -65,10 +65,10 @@ export async function screen(market, interval, withTrendlines) {
   if (withTrendlines) {
     const tl = await trendlines(market, interval);
     if (!tl) {
-      note = `Trendlines for stocks are available on ${TRENDLINE_INTERVALS.join(", ")} once the data job has run.`;
+      note = `เทรนไลน์ของหุ้นมีเฉพาะไทม์เฟรม ${TRENDLINE_INTERVALS.join(", ")} และต้องรอระบบคำนวณรอบแรกก่อน`;
     } else {
       rows.forEach(r => Object.assign(r, tl.symbols[r.symbol] || {}));
-      note = `Stock trendlines as of ${tl.as_of} (top ${tl.count} stocks by turnover, refreshed every 30 min on weekdays).`;
+      note = `เทรนไลน์หุ้น ณ ${tl.as_of} (${tl.count} ตัวแรกตามมูลค่าซื้อขาย อัปเดตทุก 30 นาทีในวันทำการ)`;
     }
   }
   return { rows, note };

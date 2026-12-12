@@ -1,26 +1,26 @@
 export const FIELDS = {
-  price: "Price",
-  change_pct: "Change % (24h crypto, day stocks)",
-  turnover: "Turnover (value traded)",
-  close: "Last closed bar",
-  volume_ratio: "Volume / recent average",
+  price: "ราคา",
+  change_pct: "เปลี่ยนแปลง % (คริปโต 24 ชม. / หุ้นรายวัน)",
+  turnover: "มูลค่าซื้อขาย",
+  close: "ราคาปิดแท่งล่าสุด",
+  volume_ratio: "วอลุ่มเทียบค่าเฉลี่ย (เท่า)",
   rsi14: "RSI 14",
   macd: "MACD (12,26,9)",
-  macd_signal: "MACD signal",
-  macd_hist: "MACD histogram",
-  macd_pct: "MACD as % of price",
-  macd_cross: "MACD vs signal (2 just crossed up, 1 above, -1 below, -2 just crossed down)",
+  macd_signal: "MACD Signal",
+  macd_hist: "MACD Histogram",
+  macd_pct: "MACD เทียบราคา (%)",
+  macd_cross: "MACD เทียบ Signal (2 เพิ่งตัดขึ้น, 1 เหนือ, -1 ใต้, -2 เพิ่งตัดลง)",
   ema50: "EMA 50",
   ema200: "EMA 200",
-  support_break: "Broke uptrend line (1 = yes)",
-  resistance_break: "Broke downtrend line (1 = yes)",
+  support_break: "หลุดเทรนไลน์ขาขึ้น (1 = ใช่)",
+  resistance_break: "ทะลุเส้นกด (1 = ใช่)",
 };
-for (const [k, l] of [["sup", "Uptrend line"], ["res", "Downtrend line"]]) {
-  FIELDS[`${k}_touches`] = `${l}: touches`;
-  FIELDS[`${k}_length`] = `${l}: length (bars)`;
-  FIELDS[`${k}_break_pct`] = `${l}: distance past line %`;
-  FIELDS[`${k}_break_vol`] = `${l}: break bar volume / 20-bar avg`;
-  FIELDS[`${k}_bars_since`] = `${l}: bars since break`;
+for (const [k, l] of [["sup", "เทรนไลน์ขาขึ้น"], ["res", "เส้นกด"]]) {
+  FIELDS[`${k}_touches`] = `${l}: จำนวนจุดแตะ`;
+  FIELDS[`${k}_length`] = `${l}: ความยาว (แท่ง)`;
+  FIELDS[`${k}_break_pct`] = `${l}: ห่างจากเส้น (%)`;
+  FIELDS[`${k}_break_vol`] = `${l}: วอลุ่มแท่งที่ทะลุ (เท่าของเฉลี่ย 20 แท่ง)`;
+  FIELDS[`${k}_bars_since`] = `${l}: ทะลุมาแล้วกี่แท่ง`;
 }
 
 export const TRENDLINE_FIELDS = new Set(Object.keys(FIELDS).filter(f => /^(sup_|res_|support_break|resistance_break)/.test(f)));

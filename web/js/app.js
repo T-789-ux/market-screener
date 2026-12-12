@@ -5,9 +5,9 @@ import { PRESETS } from "./presets.js";
 import * as store from "./store.js";
 
 const MARKETS = {
-  crypto: { label: "Crypto - Binance USDT (live)", intervals: crypto.INTERVALS },
-  th: { label: "Thai stocks - SET/mai (15 min delayed)", intervals: stocks.INTERVALS },
-  us: { label: "US stocks - NYSE/Nasdaq (15 min delayed)", intervals: stocks.INTERVALS },
+  crypto: { label: "คริปโต - Binance คู่ USDT (เรียลไทม์)", intervals: crypto.INTERVALS },
+  th: { label: "หุ้นไทย - SET/mai (ดีเลย์ 15 นาที)", intervals: stocks.INTERVALS },
+  us: { label: "หุ้นอเมริกา - NYSE/Nasdaq (ดีเลย์ 15 นาที)", intervals: stocks.INTERVALS },
 };
 const OPS = [">", ">=", "<", "<=", "="];
 const BASE_COLS = ["symbol", "price", "change_pct", "turnover"];
@@ -49,14 +49,14 @@ function addCondition(c = { field: "macd", op: ">", value: 0 }) {
   OPS.forEach(o => op.append(el("option", { value: o, textContent: o })));
   op.value = c.op;
   const kind = el("select");
-  kind.append(el("option", { value: "num", textContent: "number" }), el("option", { value: "field", textContent: "field" }));
+  kind.append(el("option", { value: "num", textContent: "ตัวเลข" }), el("option", { value: "field", textContent: "ค่าอื่น" }));
   const num = el("input", { type: "number", step: "any", value: typeof c.value === "number" ? c.value : 0 });
   const other = fieldSelect(typeof c.value === "string" ? c.value : "macd_signal");
   kind.value = typeof c.value === "string" ? "field" : "num";
   const sync = () => { num.hidden = kind.value !== "num"; other.hidden = kind.value !== "field"; };
   kind.onchange = sync; sync();
   const row = el("div", { className: "row cond" });
-  row.append(field, op, kind, num, other, el("button", { textContent: "✕", title: "Remove", onclick: () => row.remove() }));
+  row.append(field, op, kind, num, other, el("button", { textContent: "✕", title: "ลบ", onclick: () => row.remove() }));
   row.read = () => ({ field: field.value, op: op.value, value: kind.value === "num" ? Number(num.value) : other.value });
   $("conditions").append(row);
 }
@@ -88,7 +88,7 @@ function fmt(v, col) {
   if (v == null) return "–";
   if (typeof v !== "number") return v;
   if (Number.isInteger(v) && Math.abs(v) < 1000) return String(v);
-  if (col === "turnover") return v >= 1e6 ? (v / 1e6).toFixed(2) + "M" : v.toFixed(0);
+  if (col === "turnover") return v >= 1e6 ? (v / 1e6).toFixed(2) + " ล้าน" : v.toFixed(0);
   if (col.endsWith("_pct") || col === "rsi14" || col.endsWith("_vol") || col === "volume_ratio") return v.toFixed(2);
   const a = Math.abs(v);
   return a >= 1000 ? v.toFixed(0) : a >= 1 ? v.toFixed(2) : v.toPrecision(4);
@@ -97,12 +97,12 @@ function fmt(v, col) {
 async function run() {
   const s = currentScreen();
   const t0 = performance.now();
-  $("status").textContent = "Scanning…";
+  $("status").textContent = "กำลังสแกน…";
   $("run").disabled = true;
   try {
-    const { scanned, hits, note } = await runScreen(s, (d, n) => { $("status").textContent = `Scanning… ${d}/${n}`; });
-    $("count").textContent = `(${hits.length} of ${scanned})`;
-    $("status").textContent = `Updated ${new Date().toLocaleTimeString()} · ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+    const { scanned, hits, note } = await runScreen(s, (d, n) => { $("status").textContent = `กำลังสแกน… ${d}/${n}`; });
+    $("count").textContent = `(${hits.length} จาก ${scanned} ตัว)`;
+    $("status").textContent = `อัปเดต ${new Date().toLocaleTimeString("th-TH")} · ${((performance.now() - t0) / 1000).toFixed(1)} วินาที`;
     $("note").textContent = note || "";
     const used = new Set(BASE_COLS);
     s.conditions.forEach(c => { used.add(c.field); if (typeof c.value === "string") used.add(c.value); });
@@ -110,7 +110,7 @@ async function run() {
     const cols = [...used].filter(c => c === "symbol" || c in FIELDS);
     const table = $("results");
     table.innerHTML = "";
-    table.append(el("tr", {}, cols.map(c => el("th", { textContent: c === "symbol" ? "Symbol" : FIELDS[c] }))));
+    table.append(el("tr", {}, cols.map(c => el("th", { textContent: c === "symbol" ? "ชื่อ" : FIELDS[c] }))));
     for (const r of hits) {
       table.append(el("tr", {}, cols.map(c => {
         const v = r[c];
@@ -118,7 +118,7 @@ async function run() {
       })));
     }
   } catch (e) {
-    $("status").textContent = "Error: " + e.message;
+    $("status").textContent = "เกิดข้อผิดพลาด: " + e.message;
   } finally {
     $("run").disabled = false;
   }
@@ -134,13 +134,13 @@ function loadSaved(selectValue) {
   SAVED = store.listScreens();
   const sel = $("preset");
   sel.innerHTML = "";
-  sel.append(el("option", { value: "", textContent: "Custom" }));
+  sel.append(el("option", { value: "", textContent: "กำหนดเอง" }));
   if (SAVED.length) {
-    const g = el("optgroup", { label: "My screens" });
+    const g = el("optgroup", { label: "ชุดของฉัน" });
     SAVED.forEach(s => g.append(el("option", { value: "s" + s.id, textContent: s.name + (s.alert ? " 🔔" : "") })));
     sel.append(g);
   }
-  const g = el("optgroup", { label: "Presets" });
+  const g = el("optgroup", { label: "ชุดสำเร็จรูป" });
   PRESETS.forEach((p, i) => g.append(el("option", { value: "p" + i, textContent: p.name })));
   sel.append(g);
   if (selectValue) sel.value = selectValue;
@@ -148,14 +148,14 @@ function loadSaved(selectValue) {
 
 function saveScreen() {
   const name = $("name").value.trim();
-  if (!name) { $("status").textContent = "Give the screen a name first."; return; }
+  if (!name) { $("status").textContent = "ตั้งชื่อชุดเงื่อนไขก่อน"; return; }
   const existing = pick($("preset").value);
   const s = { ...currentScreen(), name, alert: $("alert").checked };
   if (existing && existing.id && existing.name === name) s.id = existing.id;
   const saved = store.saveScreen(s);
   loadSaved("s" + saved.id);
   $("delete").hidden = false;
-  $("status").textContent = `Saved "${saved.name}"` + (saved.alert ? " with alerts on." : ".");
+  $("status").textContent = `บันทึก "${saved.name}" แล้ว` + (saved.alert ? " (เปิดแจ้งเตือน)" : "");
   if (saved.alert && "Notification" in window) Notification.requestPermission();
 }
 
@@ -165,7 +165,7 @@ function deleteScreen() {
   store.deleteScreen(s.id);
   loadSaved("");
   $("delete").hidden = true;
-  $("status").textContent = `Deleted "${s.name}".`;
+  $("status").textContent = `ลบ "${s.name}" แล้ว`;
 }
 
 // ---------- alerts (run while this page is open) ----------
@@ -177,7 +177,7 @@ async function checkAlerts() {
       if (fresh && fresh.length) {
         store.addAlert(s, fresh);
         if ("Notification" in window && Notification.permission === "granted") {
-          new Notification(s.name, { body: "New: " + fresh.join(", ") });
+          new Notification(s.name, { body: "เข้าใหม่: " + fresh.join(", ") });
         }
       }
     } catch (e) { console.warn("alert check failed", s.name, e); }
@@ -186,12 +186,12 @@ async function checkAlerts() {
 }
 
 function showAlerts() {
-  $("alert-info").textContent = "(checked every 5 min while this page is open)";
+  $("alert-info").textContent = "(ตรวจทุก 5 นาทีขณะเปิดหน้านี้ไว้)";
   const ul = $("alerts");
   ul.innerHTML = "";
   const list = store.listAlerts();
-  if (!list.length) ul.append(el("li", { className: "muted", textContent: "No alerts yet. Save a screen with alerts on; the first check records current matches, later checks report new ones." }));
-  list.forEach(a => ul.append(el("li", {}, [el("span", { className: "time", textContent: a.time }), `${a.screen}: new ${a.symbols.join(", ")}`])));
+  if (!list.length) ul.append(el("li", { className: "muted", textContent: "ยังไม่มีการแจ้งเตือน บันทึกชุดเงื่อนไขโดยติ๊กแจ้งเตือนไว้ รอบแรกจะจำตัวที่เข้าเงื่อนไขตอนนี้ รอบต่อไปจะแจ้งเฉพาะตัวที่เข้ามาใหม่" }));
+  list.forEach(a => ul.append(el("li", {}, [el("span", { className: "time", textContent: a.time }), `${a.screen}: เข้าใหม่ ${a.symbols.join(", ")}`])));
 }
 
 // ---------- start ----------

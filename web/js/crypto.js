@@ -13,7 +13,7 @@ async function get(path, ttl = CACHE_MS) {
   const hit = cache.get(path);
   if (hit && Date.now() - hit.t < ttl) return hit.data;
   const r = await fetch(`${BASE}/${path}`);
-  if (!r.ok) throw new Error(`Binance ${r.status}`);
+  if (!r.ok) throw new Error(`ดึงข้อมูล Binance ไม่สำเร็จ (${r.status})`);
   const data = await r.json();
   cache.set(path, { t: Date.now(), data });
   return data;
