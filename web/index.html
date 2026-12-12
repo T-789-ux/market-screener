@@ -11,7 +11,7 @@
   <main>
     <section class="panel">
       <div class="row">
-        <label>Screen <select id="preset"><option value="">Custom</option></select></label>
+        <label>Screen <select id="preset"></select></label>
         <label>Market <select id="market"></select></label>
         <label>Timeframe <select id="interval"></select></label>
         <label>Sort by <select id="sort"></select></label>
@@ -33,14 +33,15 @@
     </section>
     <section class="panel">
       <h2>Alerts <span id="alert-info" class="muted"></span></h2>
-      <div class="row"><button id="check">Check alerts now</button></div>
+      <div class="row"><button id="check">Check alerts now</button><button id="clear">Clear</button></div>
       <ul id="alerts"></ul>
     </section>
     <section class="panel">
       <h2>Results <span id="count"></span></h2>
+      <p id="note" class="muted"></p>
       <div class="table-wrap"><table id="results"></table></div>
     </section>
   </main>
-  <script src="app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

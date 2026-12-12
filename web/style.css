@@ -23,3 +23,4 @@ td.pos { color: #22c55e; } td.neg { color: #ef4444; }
 #alerts li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 #alerts .time { color: var(--muted); margin-right: 8px; }
 .cond select { max-width: 260px; } .cond input[type=number] { width: 140px; }
+main > * { min-width: 0; }

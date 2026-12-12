@@ -1,0 +1,75 @@
+// Thai and US stocks from TradingView's public screener (about 15 min delayed).
+// Trendline fields come from data/ files that a GitHub Action refreshes every 30 minutes.
+
+const TV = "https://scanner.tradingview.com/{region}/scan";
+export const MARKETS = {
+  th: { region: "thailand", exchanges: ["SET"] },
+  us: { region: "america", exchanges: ["NASDAQ", "NYSE", "AMEX"] },
+};
+export const INTERVALS = ["15m", "1h", "4h", "1d", "1w"];
+export const TRENDLINE_INTERVALS = ["1h", "1d", "1w"];
+const SUFFIX = { "15m": "|15", "1h": "|60", "4h": "|240", "1d": "", "1w": "|1W" };
+const SKIP_INDUSTRIES = new Set(["Real Estate Investment Trusts"]);
+const cache = new Map();
+
+async function tvRows(market, interval) {
+  const key = market + interval;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.t < 60_000) return hit.rows;
+  const m = MARKETS[market], sfx = SUFFIX[interval];
+  const tf = ["close", "volume", "RSI", "MACD.macd", "MACD.signal", "MACD.macd[1]", "MACD.signal[1]", "EMA50", "EMA200"];
+  const base = ["name", "description", "close", "change", "Value.Traded", "relative_volume_10d_calc", "sector", "industry", "typespecs"];
+  const cols = base.concat(tf.map(c => c + sfx));
+  const body = {
+    filter: [{ left: "type", operation: "equal", right: "stock" },
+             { left: "exchange", operation: "in_range", right: m.exchanges }],
+    columns: cols, range: [0, 10000], sort: { sortBy: "Value.Traded", sortOrder: "desc" },
+  };
+  // text/plain keeps this a "simple" request, so the browser sends it without a CORS preflight.
+  const r = await fetch(TV.replace("{region}", m.region), { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`TradingView ${r.status}`);
+  const rows = [];
+  for (const item of (await r.json()).data) {
+    const d = Object.fromEntries(cols.map((c, i) => [c, item.d[i]]));
+    if (!(d.typespecs || []).includes("common") || SKIP_INDUSTRIES.has(d.industry)) continue;
+    if (market === "th" && (d.name.endsWith("-PF") || d.name.endsWith("IF"))) continue;
+    const g = c => d[c + sfx];
+    const [macd, sig, macd1, sig1, close] = [g("MACD.macd"), g("MACD.signal"), g("MACD.macd[1]"), g("MACD.signal[1]"), g("close")];
+    let cross = null;
+    if (![macd, sig, macd1, sig1].includes(null) && ![macd, sig, macd1, sig1].includes(undefined)) {
+      const above = macd > sig, was = macd1 > sig1;
+      cross = above ? (was ? 1 : 2) : (was ? -2 : -1);
+    }
+    rows.push({
+      symbol: d.name, name: d.description, sector: d.sector, price: d.close, change_pct: d.change,
+      turnover: d["Value.Traded"], close, rsi14: g("RSI"), macd, macd_signal: sig,
+      macd_hist: macd != null && sig != null ? macd - sig : null,
+      macd_pct: macd != null && close ? macd / close * 100 : null, macd_cross: cross,
+      ema50: g("EMA50"), ema200: g("EMA200"),
+      volume_ratio: interval === "1d" ? d.relative_volume_10d_calc : null,
+    });
+  }
+  cache.set(key, { t: Date.now(), rows });
+  return rows;
+}
+
+async function trendlines(market, interval) {
+  if (!TRENDLINE_INTERVALS.includes(interval)) return null;
+  const r = await fetch(`data/trendlines-${market}-${interval}.json`, { cache: "no-cache" });
+  return r.ok ? r.json() : null;
+}
+
+export async function screen(market, interval, withTrendlines) {
+  const rows = (await tvRows(market, interval)).map(r => ({ ...r }));
+  let note = null;
+  if (withTrendlines) {
+    const tl = await trendlines(market, interval);
+    if (!tl) {
+      note = `Trendlines for stocks are available on ${TRENDLINE_INTERVALS.join(", ")} once the data job has run.`;
+    } else {
+      rows.forEach(r => Object.assign(r, tl.symbols[r.symbol] || {}));
+      note = `Stock trendlines as of ${tl.as_of} (top ${tl.count} stocks by turnover, refreshed every 30 min on weekdays).`;
+    }
+  }
+  return { rows, note };
+}

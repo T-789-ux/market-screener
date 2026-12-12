@@ -1,0 +1,61 @@
+// Run with: node --test tests/js
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { ema, macd, rsi, volumeRatio } from "../../web/js/indicators.js";
+import { findBreak } from "../../web/js/trendlines.js";
+import { matches } from "../../web/js/conditions.js";
+
+test("ema seeds with the simple average", () => {
+  assert.deepEqual(ema([1, 2, 3, 4], 3), [null, null, 2, 3]);
+});
+
+test("rsi of a rising series is 100", () => {
+  assert.equal(rsi(Array.from({ length: 30 }, (_, i) => i + 1)).at(-1), 100);
+});
+
+test("macd of a rising series is positive", () => {
+  const [line, sig] = macd(Array.from({ length: 60 }, (_, i) => i + 1));
+  assert.ok(line.at(-1) > 0 && sig.at(-1) !== null);
+});
+
+test("volume ratio", () => {
+  assert.equal(volumeRatio([...Array(20).fill(10), 30]), 3);
+});
+
+test("conditions compare to numbers and fields", () => {
+  const row = { macd: 0.5, macd_signal: 0.2, price: 10, ema200: 9 };
+  const conds = [{ field: "macd", op: ">", value: 0 }, { field: "macd", op: ">", value: "macd_signal" },
+                 { field: "price", op: ">", value: "ema200" }];
+  assert.ok(matches(row, conds));
+  assert.ok(!matches({ ...row, macd: -1 }, conds));
+});
+
+test("JS trendlines match the Python version on real BTC 1h candles", () => {
+  const kl = JSON.parse(readFileSync(new URL("./btc_1h.json", import.meta.url)));
+  // Try many cut-off points so several breaks are compared.
+  const py = JSON.parse(execFileSync("python3", ["-I", "-c", `
+import json, sys
+sys.path.insert(0, ".")
+from app.trendlines import find_break
+kl = json.load(open("tests/js/btc_1h.json"))
+out = []
+for end in range(250, len(kl) + 1, 5):
+    k = kl[:end]
+    h, l, c, v = ([float(x[i]) for x in k] for i in (2, 3, 4, 5))
+    out.append([find_break(h, l, c, v, kind=kind) for kind in ("support", "resistance")])
+print(json.dumps(out))`]).toString());
+  let i = 0, found = 0;
+  for (let end = 250; end <= kl.length; end += 5, i++) {
+    const k = kl.slice(0, end);
+    const [h, l, c, v] = [2, 3, 4, 5].map(j => k.map(x => +x[j]));
+    ["support", "resistance"].forEach((kind, j) => {
+      const js = findBreak(h, l, c, v, kind), p = py[i][j];
+      assert.equal(!!js, !!p, `end=${end} ${kind}`);
+      if (js) { found++; assert.equal(js.touches, p.touches); assert.equal(js.line_len, p.line_len);
+                assert.ok(Math.abs(js.break_pct - p.break_pct) < 1e-9); }
+    });
+  }
+  assert.ok(found > 0, "expected at least one break to compare");
+});

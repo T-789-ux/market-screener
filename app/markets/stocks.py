@@ -1,10 +1,8 @@
-"""Thai (SET/mai) and US stocks.
+"""Thai (SET/mai) and US stocks, used by scripts/build_trendlines.py.
 
 Indicators come from TradingView's public screener endpoint in one request per market
 (about 15 minutes delayed without a TradingView login). Candle history for trendlines
 comes from Yahoo Finance, fetched only for stocks that pass the other conditions.
-If ALPACA_KEY_ID and ALPACA_SECRET_KEY are set, US prices in the results are replaced
-with live prices from Alpaca's free IEX feed.
 
 Both TradingView and Yahoo endpoints are unofficial: fine for personal use, but they can
 change without notice.
@@ -12,7 +10,6 @@ change without notice.
 from __future__ import annotations
 
 import asyncio
-import os
 import time
 
 import httpx
@@ -21,7 +18,6 @@ from ..trendlines import find_break
 
 TV_URL = "https://scanner.tradingview.com/{region}/scan"
 YAHOO_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-ALPACA_URL = "https://data.alpaca.markets/v2/stocks/snapshots"
 UA = {"User-Agent": "Mozilla/5.0"}
 
 MARKETS = {
@@ -145,31 +141,6 @@ async def add_trendlines(market: str, interval: str, rows: list[dict]) -> list[d
                 row[f"{name}_bars_since"] = tl.get("bars_since_break")
         await asyncio.gather(*(one(r) for r in rows[:MAX_TRENDLINE_STOCKS]))
     return rows
-
-
-async def live_us_prices(rows: list[dict]) -> None:
-    """Overwrite price and change with Alpaca IEX live data, if keys are set."""
-    key, secret = os.getenv("ALPACA_KEY_ID"), os.getenv("ALPACA_SECRET_KEY")
-    if not (key and secret and rows):
-        return
-    headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret}
-    async with httpx.AsyncClient() as client:
-        for i in range(0, len(rows), 200):
-            chunk = rows[i:i + 200]
-            r = await client.get(ALPACA_URL, headers=headers, timeout=20,
-                                 params={"symbols": ",".join(x["symbol"] for x in chunk), "feed": "iex"})
-            if r.status_code != 200:
-                return
-            snaps = r.json()
-            for row in chunk:
-                s = snaps.get(row["symbol"]) or {}
-                price = (s.get("latestTrade") or {}).get("p")
-                prev = (s.get("prevDailyBar") or {}).get("c")
-                if price:
-                    row["price"] = price
-                    row["delayed"] = False
-                    if prev:
-                        row["change_pct"] = (price - prev) / prev * 100
 
 
 async def screen(market: str, interval: str) -> list[dict]:

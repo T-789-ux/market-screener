@@ -1,0 +1,70 @@
+// Trendline breaks. Same rules as app/trendlines.py (used by the GitHub Action for stocks).
+// support: rising line under swing lows, broken by a close below it.
+// resistance: falling line over swing highs, broken by a close above it.
+
+function pivots(vals, lo, hi, k, wantLow) {
+  const out = [];
+  for (let i = Math.max(lo, k); i < Math.min(hi, vals.length - k); i++) {
+    const win = vals.slice(i - k, i + k + 1);
+    if (vals[i] === (wantLow ? Math.min(...win) : Math.max(...win))) out.push(i);
+  }
+  return out;
+}
+
+export function findBreak(highs, lows, closes, volumes, kind = "support",
+  { lookback = 200, pivot = 3, minTouches = 3, recent = 3, tol = 0.004 } = {}) {
+  const n = closes.length;
+  if (n < pivot * 2 + recent + 5) return null;
+  const support = kind === "support";
+  const src = support ? lows : highs;
+  const firstRecent = n - recent;
+  const pts = pivots(src, n - lookback, firstRecent, pivot, support);
+  let best = null, bestScore = null;
+  for (let ai = 0; ai < pts.length; ai++) {
+    const a = pts[ai];
+    for (let bi = ai + 1; bi < pts.length; bi++) {
+      const b = pts[bi];
+      const slope = (src[b] - src[a]) / (b - a);
+      if ((support && slope <= 0) || (!support && slope >= 0)) continue;
+      const line = x => src[a] + slope * (x - a);
+      const beyond = x => (support ? closes[x] < line(x) : closes[x] > line(x));
+      let brk = null;
+      for (let x = firstRecent; x < n; x++) if (beyond(x)) { brk = x; break; }
+      if (brk === null || !beyond(n - 1)) continue;
+      let ok = true;
+      for (let x = a; x < brk && ok; x++) {
+        ok = support ? closes[x] >= line(x) * (1 - tol) : closes[x] <= line(x) * (1 + tol);
+      }
+      if (!ok) continue;
+      const touches = pts.filter(p => p >= a && Math.abs(src[p] - line(p)) <= tol * line(p)).length;
+      if (touches < minTouches) continue;
+      const score = [touches, n - 1 - a];
+      if (!bestScore || score[0] > bestScore[0] || (score[0] === bestScore[0] && score[1] > bestScore[1])) {
+        const now = line(n - 1);
+        let volRatio = null;
+        if (volumes && brk >= 20) {
+          const avg = volumes.slice(brk - 20, brk).reduce((s, v) => s + v, 0) / 20;
+          volRatio = avg ? volumes[brk] / avg : null;
+        }
+        bestScore = score;
+        best = { touches, line_len: n - 1 - a, line_now: now, break_pct: (closes[n - 1] - now) / now * 100,
+                 bars_since_break: n - 1 - brk, break_vol_ratio: volRatio };
+      }
+    }
+  }
+  return best;
+}
+
+export function trendlineFields(highs, lows, closes, volumes) {
+  const row = {};
+  for (const [name, kind] of [["sup", "support"], ["res", "resistance"]]) {
+    const tl = findBreak(highs, lows, closes, volumes, kind) || {};
+    row[name === "sup" ? "support_break" : "resistance_break"] = tl.touches ? 1 : 0;
+    row[`${name}_touches`] = tl.touches ?? null;
+    row[`${name}_length`] = tl.line_len ?? null;
+    row[`${name}_break_pct`] = tl.break_pct ?? null;
+    row[`${name}_break_vol`] = tl.break_vol_ratio ?? null;
+    row[`${name}_bars_since`] = tl.bars_since_break ?? null;
+  }
+  return row;
+}
