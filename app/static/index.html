@@ -11,7 +11,7 @@
   <main>
     <section class="panel">
       <div class="row">
-        <label>Preset <select id="preset"><option value="">Custom</option></select></label>
+        <label>Screen <select id="preset"><option value="">Custom</option></select></label>
         <label>Market <select id="market"></select></label>
         <label>Timeframe <select id="interval"></select></label>
         <label>Sort by <select id="sort"></select></label>
@@ -24,6 +24,17 @@
         <label><input type="checkbox" id="auto"> Refresh every 60 s</label>
         <span id="status" class="muted"></span>
       </div>
+      <div class="row save">
+        <input id="name" placeholder="Name this screen">
+        <label><input type="checkbox" id="alert"> Alert me on new matches</label>
+        <button id="save">Save screen</button>
+        <button id="delete" hidden>Delete saved screen</button>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Alerts <span id="alert-info" class="muted"></span></h2>
+      <div class="row"><button id="check">Check alerts now</button></div>
+      <ul id="alerts"></ul>
     </section>
     <section class="panel">
       <h2>Results <span id="count"></span></h2>

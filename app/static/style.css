@@ -18,3 +18,8 @@ th { color:var(--muted); font-weight:500; }
 label { color: var(--muted); font-size: 14px; }
 .muted { color: var(--muted); font-size: 13px; }
 td.pos { color: #22c55e; } td.neg { color: #ef4444; }
+.save { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+#alerts { list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; }
+#alerts li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+#alerts .time { color: var(--muted); margin-right: 8px; }
+.cond select { max-width: 260px; } .cond input[type=number] { width: 140px; }

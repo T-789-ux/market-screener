@@ -33,7 +33,7 @@ Run the tests with `pytest`.
 1. Set up the project: backend, condition engine, indicators, web page. (done)
 2. Crypto screener with live Binance data; MACD and trendline presets. (done)
 3. Thai and US stocks. (done)
-4. Trendline-break detection, saved screens and alerts.
+4. Saved screens and alerts. (done)
 
 ## Layout
 
@@ -69,3 +69,27 @@ TradingView and Yahoo endpoints are unofficial: fine for personal use, but they 
 - US: the same two screens, turnover at least 50M USD
 
 Pick a preset, then change any condition or the timeframe. Tick "Refresh every 60 s" to keep it live.
+
+## Saved screens and alerts
+
+Set up a screen, type a name, and press **Save screen**. Saved screens appear under "My screens".
+Tick **Alert me on new matches** to have the app re-run that screen every 5 minutes while it is running.
+The first check records what matches now; each later check reports symbols that are new since the last one.
+Alerts show in the page (and as a browser notification if you allow it).
+Saved screens are kept in `data/store.json`.
+
+Change how often alerts are checked with `ALERT_CHECK_SECONDS` (default 300).
+
+### Telegram alerts (optional)
+
+1. In Telegram, message @BotFather, send `/newbot`, and copy the token.
+2. Send any message to your new bot, then open `https://api.telegram.org/bot<token>/getUpdates` and copy `chat.id`.
+3. Start the app with:
+
+```bash
+export TELEGRAM_BOT_TOKEN=your_token
+export TELEGRAM_CHAT_ID=your_chat_id
+uvicorn app.main:app
+```
+
+Alerts only run while the app is running on your computer.

@@ -1,3 +1,6 @@
+import os
+os.environ["ALERTS_OFF"] = "1"
+
 from fastapi.testclient import TestClient
 
 from app.conditions import TRENDLINE_FIELDS, Condition, uses
@@ -23,3 +26,14 @@ def test_uses_trendline_fields():
 
 def test_page_served():
     assert "Market Screener" in client.get("/").text
+
+
+def test_save_and_delete_screen(tmp_path, monkeypatch):
+    from app import store
+    monkeypatch.setattr(store, "PATH", tmp_path / "s.json")
+    body = {"name": "Mine", "market": "th", "interval": "1d", "alert": True,
+            "conditions": [{"field": "rsi14", "op": "<", "value": 30}]}
+    saved = client.post("/api/screens", json=body).json()
+    assert saved["id"] and client.get("/api/screens").json()[0]["name"] == "Mine"
+    assert client.delete(f"/api/screens/{saved['id']}").status_code == 200
+    assert client.get("/api/alerts").json()["alerts"] == []
