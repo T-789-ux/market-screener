@@ -187,6 +187,19 @@ async function run() {
 // ---------- charts ----------
 const LINE_STYLE = { sup: { color: "#ef4444", title: "เทรนไลน์ขาขึ้น" }, res: { color: "#22c55e", title: "เส้นกด" } };
 
+// Which trendlines ("sup", "res") the screen's conditions use on timeframe tf.
+function lineKindsFor(s, tf) {
+  const kinds = new Set();
+  for (const c of s.conditions) {
+    if (!tfsOf(c, s.interval).includes(tf)) continue;
+    for (const f of [c.field, typeof c.value === "string" ? c.value : null]) {
+      if (f === "support_break" || f?.startsWith("sup_")) kinds.add("sup");
+      if (f === "resistance_break" || f?.startsWith("res_")) kinds.add("res");
+    }
+  }
+  return kinds;
+}
+
 async function showChart(hit, s, scroll = true) {
   const panel = $("chart-panel");
   panel.hidden = false;
@@ -219,9 +232,11 @@ async function showChart(hit, s, scroll = true) {
         if (!d) { tradingViewWidget(box, stocks.tradingViewSymbol(s.market, hit.symbol), tf); return; }
         ({ bars, sup, res } = d);
       }
+      // Draw a line only if the screen has a condition on that kind of line on this timeframe.
+      const want = lineKindsFor(s, tf);
       const lines = [];
-      if (sup) lines.push({ ...sup, ...LINE_STYLE.sup });
-      if (res) lines.push({ ...res, ...LINE_STYLE.res });
+      if (sup && want.has("sup")) lines.push({ ...sup, ...LINE_STYLE.sup });
+      if (res && want.has("res")) lines.push({ ...res, ...LINE_STYLE.res });
       const label = lines.length ? " · " + lines.map(l => (l.title === "เส้นกด" ? "ทะลุ" : "หลุด") + l.title).join(", ") : "";
       drawChart(box, bars, lines, `${hit.symbol} ${tf} · เส้นส้ม EMA 50 · เส้นม่วง EMA 200${label}`);
     } catch (e) {
