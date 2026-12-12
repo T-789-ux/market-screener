@@ -71,7 +71,7 @@ async function run() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || res.statusText);
     $("count").textContent = `(${data.count} of ${data.scanned})`;
-    $("status").textContent = `Updated ${data.as_of} · ${data.seconds}s`;
+    $("status").textContent = `Updated ${data.as_of} · ${data.seconds}s` + (data.note ? ` · ${data.note}` : "");
     const used = new Set(BASE_COLS);
     conditions.forEach(c => { used.add(c.field); if (typeof c.value === "string") used.add(c.value); });
     used.add($("sort").value);

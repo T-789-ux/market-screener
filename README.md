@@ -24,32 +24,48 @@ Run the tests with `pytest`.
 
 | Market | Source | Freshness | Status |
 | --- | --- | --- | --- |
-| Sample | Thai stocks from the planning sheet, close of 11 Dec 2026 | fixed | done |
 | Crypto | Binance public market-data API (`data-api.binance.vision`), USDT spot pairs | live price; indicators on closed bars, refreshed each minute | done |
-| Thai stocks (SET/mai) | free delayed feed | about 15 min delayed | step 3 |
-| US stocks | Alpaca free IEX feed (needs a free API key) | live | step 3 |
+| Thai stocks (SET/mai) | TradingView screener; Yahoo Finance candles for trendlines | about 15 min delayed | done |
+| US stocks (NYSE, Nasdaq, AMEX) | TradingView screener; Yahoo Finance candles; optional Alpaca IEX for live prices | 15 min delayed, live prices with an Alpaca key | done |
 
 ## Plan
 
 1. Set up the project: backend, condition engine, indicators, web page. (done)
 2. Crypto screener with live Binance data; MACD and trendline presets. (done)
-3. Thai and US stocks.
+3. Thai and US stocks. (done)
 4. Trendline-break detection, saved screens and alerts.
 
 ## Layout
 
 - `app/main.py` – API (`/api/meta`, `/api/screen`) and serves the page
 - `app/markets/crypto.py` – Binance data and per-pair fields
+- `app/markets/stocks.py` – Thai and US stocks
 - `app/trendlines.py` – trendline-break detection (support and resistance)
 - `app/presets.py` – ready-made screens
 - `app/indicators.py` – EMA, MACD, RSI, volume ratio
 - `app/conditions.py` – condition fields and matching
 - `app/static/` – the web page
 
+## Live US prices (optional)
+
+Sign up for a free account at https://alpaca.markets, create paper-trading API keys, then start the app with:
+
+```bash
+export ALPACA_KEY_ID=your_key_id
+export ALPACA_SECRET_KEY=your_secret
+uvicorn app.main:app --reload
+```
+
+US results will then show live IEX prices. Conditions still use the 15-minute-delayed indicators.
+
+TradingView and Yahoo endpoints are unofficial: fine for personal use, but they may change without notice.
+
 ## Presets
 
 - Crypto: daily MACD below zero (24h turnover at least 1M USDT)
 - Crypto: 1H uptrend line broken (line touched 3+ times, close below it within the last 3 bars, still below)
-- Crypto: 1D downtrend line broken, above EMA 200
+- Thai: MACD above zero and signal, above EMA 200, turnover at least 20M THB
+- Thai: downtrend line broken in an uptrend (price and EMA 50 above EMA 200)
+- US: the same two screens, turnover at least 50M USD
 
 Pick a preset, then change any condition or the timeframe. Tick "Refresh every 60 s" to keep it live.

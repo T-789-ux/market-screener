@@ -14,7 +14,7 @@ FIELDS = {
     "change_pct": "Change 24h %",
     "turnover": "Turnover 24h",
     "close": "Last closed bar",
-    "volume_ratio": "Volume / 20-bar avg",
+    "volume_ratio": "Volume / recent average",
     "rsi14": "RSI 14",
     "macd": "MACD (12,26,9)",
     "macd_signal": "MACD signal",
@@ -62,3 +62,11 @@ def matches_quick(row: dict, conditions: list[Condition]) -> bool:
     quick = [c for c in conditions
              if c.field in QUICK_FIELDS and (not isinstance(c.value, str) or c.value in QUICK_FIELDS)]
     return matches(row, quick)
+
+
+TRENDLINE_FIELDS = {"support_break", "resistance_break"} | {f for f in FIELDS if f.startswith(("sup_", "res_"))}
+
+
+def uses(conditions: list[Condition], sort: str | None, fields: set[str]) -> bool:
+    names = {c.field for c in conditions} | {c.value for c in conditions if isinstance(c.value, str)} | {sort}
+    return bool(names & fields)
