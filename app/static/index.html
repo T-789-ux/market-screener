@@ -10,12 +10,19 @@
   <header><h1>Market Screener</h1></header>
   <main>
     <section class="panel">
-      <label>Market <select id="market"></select></label>
-      <h2>Conditions</h2>
+      <div class="row">
+        <label>Preset <select id="preset"><option value="">Custom</option></select></label>
+        <label>Market <select id="market"></select></label>
+        <label>Timeframe <select id="interval"></select></label>
+        <label>Sort by <select id="sort"></select></label>
+      </div>
+      <h2>Conditions (all must match)</h2>
       <div id="conditions"></div>
       <div class="row">
         <button id="add">+ Add condition</button>
         <button id="run" class="primary">Run screen</button>
+        <label><input type="checkbox" id="auto"> Refresh every 60 s</label>
+        <span id="status" class="muted"></span>
       </div>
     </section>
     <section class="panel">

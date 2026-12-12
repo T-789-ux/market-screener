@@ -15,3 +15,6 @@ table { border-collapse:collapse; width:100%; font-size:14px; }
 th, td { padding:6px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
 th:first-child, td:first-child { text-align:left; }
 th { color:var(--muted); font-weight:500; }
+label { color: var(--muted); font-size: 14px; }
+.muted { color: var(--muted); font-size: 13px; }
+td.pos { color: #22c55e; } td.neg { color: #ef4444; }
