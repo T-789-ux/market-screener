@@ -108,9 +108,11 @@ async def _candles(client, symbol: str, interval: str):
     if not res:
         return None
     q = res[0]["indicators"]["quote"][0]
-    bars = [(h, lo, c, v) for h, lo, c, v in zip(q["high"], q["low"], q["close"], q["volume"]) if None not in (h, lo, c)]
+    ts = res[0].get("timestamp") or []
+    bars = [(t, o, h, lo, c, v or 0) for t, o, h, lo, c, v in zip(ts, q["open"], q["high"], q["low"], q["close"], q["volume"])
+            if None not in (o, h, lo, c)]
     if interval == "4h":  # Yahoo has no 4h bars: join each 4 hourly bars
-        bars = [(max(b[0] for b in g), min(b[1] for b in g), g[-1][2], sum(b[3] or 0 for b in g))
+        bars = [(g[0][0], g[0][1], max(b[2] for b in g), min(b[3] for b in g), g[-1][4], sum(b[5] for b in g))
                 for g in (bars[i:i + 4] for i in range(len(bars) % 4, len(bars), 4))]
     _cache[key] = (time.time(), bars)
     return bars
@@ -130,7 +132,8 @@ async def add_trendlines(market: str, interval: str, rows: list[dict]) -> list[d
                     bars = None
             if not bars:
                 return
-            h, lo, c, v = (list(x) for x in zip(*bars))
+            row["_bars"] = bars
+            t, o, h, lo, c, v = (list(x) for x in zip(*bars))
             for name, kind in (("sup", "support"), ("res", "resistance")):
                 tl = find_break(h, lo, c, v, kind=kind) or {}
                 row["support_break" if name == "sup" else "resistance_break"] = 1 if tl else 0
@@ -139,6 +142,9 @@ async def add_trendlines(market: str, interval: str, rows: list[dict]) -> list[d
                 row[f"{name}_break_pct"] = tl.get("break_pct")
                 row[f"{name}_break_vol"] = tl.get("break_vol_ratio")
                 row[f"{name}_bars_since"] = tl.get("bars_since_break")
+                row[f"_{name}_line"] = ({"t0": t[tl["start_idx"]], "v0": tl["start_val"], "t1": t[-1], "v1": tl["line_now"]}
+                                        if tl else None)
+
         await asyncio.gather(*(one(r) for r in rows[:MAX_TRENDLINE_STOCKS]))
     return rows
 

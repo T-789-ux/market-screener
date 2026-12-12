@@ -48,14 +48,16 @@ export function findBreak(highs, lows, closes, volumes, kind = "support",
         }
         bestScore = score;
         best = { touches, line_len: n - 1 - a, line_now: now, break_pct: (closes[n - 1] - now) / now * 100,
-                 bars_since_break: n - 1 - brk, break_vol_ratio: volRatio };
+                 bars_since_break: n - 1 - brk, break_vol_ratio: volRatio,
+                 start_idx: a, start_val: src[a], slope, break_idx: brk };
       }
     }
   }
   return best;
 }
 
-export function trendlineFields(highs, lows, closes, volumes) {
+// times (optional) lets the line be drawn on a chart: row._sup_line / row._res_line.
+export function trendlineFields(highs, lows, closes, volumes, times) {
   const row = {};
   for (const [name, kind] of [["sup", "support"], ["res", "resistance"]]) {
     const tl = findBreak(highs, lows, closes, volumes, kind) || {};
@@ -65,6 +67,8 @@ export function trendlineFields(highs, lows, closes, volumes) {
     row[`${name}_break_pct`] = tl.break_pct ?? null;
     row[`${name}_break_vol`] = tl.break_vol_ratio ?? null;
     row[`${name}_bars_since`] = tl.bars_since_break ?? null;
+    row[`_${name}_line`] = tl.touches && times
+      ? { t0: times[tl.start_idx], v0: tl.start_val, t1: times[times.length - 1], v1: tl.line_now } : null;
   }
   return row;
 }

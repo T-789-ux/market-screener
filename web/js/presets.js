@@ -1,4 +1,27 @@
+// tf on a condition: "" = the screen's timeframe, "1h" = that timeframe, "1d|1w" = either one.
 export const PRESETS = [
+  { name: "คริปโต: MACD 1D ใต้ศูนย์ + เพิ่งหลุดเทรนไลน์ขาขึ้น 1H", market: "crypto", interval: "1d", sort: "turnover",
+    conditions: [
+      { field: "macd", op: "<", value: 0, tf: "1d" },
+      { field: "support_break", op: "=", value: 1, tf: "1h" },
+      { field: "sup_break_pct", op: ">=", value: -1.5, tf: "1h" },
+      { field: "turnover", op: ">=", value: 1e6 },
+    ] },
+  { name: "หุ้นอเมริกา: MACD 1D ใต้ศูนย์ + เพิ่งหลุดเทรนไลน์ขาขึ้น 1H", market: "us", interval: "1d", sort: "turnover",
+    conditions: [
+      { field: "macd", op: "<", value: 0, tf: "1d" },
+      { field: "support_break", op: "=", value: 1, tf: "1h" },
+      { field: "sup_break_pct", op: ">=", value: -1.5, tf: "1h" },
+      { field: "turnover", op: ">=", value: 2e7 },
+    ] },
+  { name: "หุ้นไทย: MACD 1D เหนือศูนย์ + ทะลุเส้นกด 1D หรือ 1W ในขาขึ้น", market: "th", interval: "1d", sort: "turnover",
+    conditions: [
+      { field: "macd", op: ">", value: 0, tf: "1d" },
+      { field: "resistance_break", op: "=", value: 1, tf: "1d|1w" },
+      { field: "price", op: ">", value: "ema200", tf: "1d" },
+      { field: "ema50", op: ">", value: "ema200", tf: "1d" },
+      { field: "turnover", op: ">=", value: 2e7 },
+    ] },
   { name: "คริปโต: MACD รายวันใต้ศูนย์", market: "crypto", interval: "1d", sort: "turnover",
     conditions: [{ field: "macd", op: "<", value: 0 }, { field: "turnover", op: ">=", value: 1e6 }] },
   { name: "คริปโต: หลุดเทรนไลน์ขาขึ้น 1H", market: "crypto", interval: "1h", sort: "sup_touches",
@@ -12,7 +35,4 @@ export const PRESETS = [
   { name: "หุ้นอเมริกา: MACD เหนือศูนย์และเหนือ Signal, ราคาเหนือ EMA 200", market: "us", interval: "1d", sort: "turnover",
     conditions: [{ field: "macd", op: ">", value: 0 }, { field: "macd", op: ">", value: "macd_signal" },
                  { field: "price", op: ">", value: "ema200" }, { field: "turnover", op: ">=", value: 5e7 }] },
-  { name: "หุ้นอเมริกา: ทะลุเส้นกดในขาขึ้น", market: "us", interval: "1d", sort: "res_break_vol",
-    conditions: [{ field: "resistance_break", op: "=", value: 1 }, { field: "price", op: ">", value: "ema200" },
-                 { field: "ema50", op: ">", value: "ema200" }, { field: "turnover", op: ">=", value: 5e7 }] },
 ];

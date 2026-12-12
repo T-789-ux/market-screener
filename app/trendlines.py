@@ -69,5 +69,9 @@ def find_break(highs, lows, closes, volumes=None, kind="support", lookback=200, 
                     "break_pct": (closes[-1] - now) / now * 100,
                     "bars_since_break": n - 1 - brk,
                     "break_vol_ratio": vol_ratio,
+                    "start_idx": a,
+                    "start_val": src[a],
+                    "slope": slope,
+                    "break_idx": brk,
                 })
     return best[1] if best else None

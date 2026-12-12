@@ -43,3 +43,21 @@ export function uses(conds, sort, fields) {
   const names = new Set([sort, ...conds.map(c => c.field), ...conds.filter(c => typeof c.value === "string").map(c => c.value)]);
   return [...names].some(n => fields.has(n));
 }
+
+// ---- conditions on several timeframes ----
+// A condition may carry `tf`: "" (the screen's timeframe), one timeframe ("1h"),
+// or several joined by "|" ("1d|1w"), which passes if it holds on any of them.
+export const tfsOf = (c, main) => (c.tf || main).split("|");
+
+export function neededTimeframes(conds, main) {
+  return [...new Set([main, ...conds.flatMap(c => tfsOf(c, main))])];
+}
+
+// byTf: {timeframe: row}. Only conditions whose timeframes are all in byTf are checked when `partial`.
+export function matchesMulti(byTf, conds, main, partial = false) {
+  return conds.every(c => {
+    const tfs = tfsOf(c, main);
+    if (partial && !tfs.every(tf => tf in byTf)) return true;
+    return tfs.some(tf => byTf[tf] && check(byTf[tf], c));
+  });
+}

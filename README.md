@@ -23,6 +23,20 @@ It covers the top 400 Thai and top 600 US stocks by turnover.
 
 TradingView and Yahoo endpoints are unofficial: fine for personal use, but they may change without notice.
 
+## Conditions on several timeframes
+
+Each condition has its own timeframe box: the screen's main timeframe, one timeframe (for example `1h`),
+or "1d หรือ 1w", which passes if the condition holds on either one. For example, the first preset is
+"MACD < 0 on 1d" and "broke an uptrend line on 1h".
+
+## Charts
+
+Click a result to see its chart: candles, EMA 50 (orange), EMA 200 (purple), the trendline that broke
+(red for an uptrend line, green for a downtrend line) and MACD underneath. Switch timeframes with the buttons.
+Crypto charts load from Binance. Stock charts use candles saved by the data job for every stock that broke
+a line; for other stocks or timeframes the page shows TradingView's free embedded chart instead.
+Charts use TradingView's Lightweight Charts library (Apache 2.0, `web/vendor/`).
+
 ## Saved screens and alerts
 
 Name a screen and press **Save screen**; it appears under "My screens". Saved screens are stored in your

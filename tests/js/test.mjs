@@ -53,9 +53,24 @@ print(json.dumps(out))`]).toString());
     ["support", "resistance"].forEach((kind, j) => {
       const js = findBreak(h, l, c, v, kind), p = py[i][j];
       assert.equal(!!js, !!p, `end=${end} ${kind}`);
-      if (js) { found++; assert.equal(js.touches, p.touches); assert.equal(js.line_len, p.line_len);
+      if (js) { found++; assert.equal(js.touches, p.touches); assert.equal(js.line_len, p.line_len); assert.equal(js.start_idx, p.start_idx);
                 assert.ok(Math.abs(js.break_pct - p.break_pct) < 1e-9); }
     });
   }
   assert.ok(found > 0, "expected at least one break to compare");
+});
+
+import { matchesMulti, neededTimeframes } from "../../web/js/conditions.js";
+
+test("conditions on several timeframes", () => {
+  const conds = [
+    { field: "macd", op: "<", value: 0, tf: "1d" },
+    { field: "support_break", op: "=", value: 1, tf: "1h" },
+    { field: "resistance_break", op: "=", value: 1, tf: "1d|1w" },
+  ];
+  assert.deepEqual(neededTimeframes(conds, "1d"), ["1d", "1h", "1w"]);
+  const byTf = { "1d": { macd: -1, resistance_break: 0 }, "1h": { support_break: 1 }, "1w": { resistance_break: 1 } };
+  assert.ok(matchesMulti(byTf, conds, "1d"));
+  assert.ok(!matchesMulti({ ...byTf, "1w": { resistance_break: 0 } }, conds, "1d"));
+  assert.ok(matchesMulti({ "1d": { macd: -1 } }, conds, "1d", true)); // partial: 1h and 1w not loaded yet
 });

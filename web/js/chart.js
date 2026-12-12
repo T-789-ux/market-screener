@@ -1,0 +1,74 @@
+// Price chart (candles, EMA 50/200, trendlines) with a MACD pane underneath.
+import { createChart, CrosshairMode, LineStyle } from "../vendor/lightweight-charts.mjs";
+import { ema, macd } from "./indicators.js";
+
+const THEME = {
+  layout: { background: { color: "#181b22" }, textColor: "#c9ceda" },
+  grid: { vertLines: { color: "#232834" }, horzLines: { color: "#232834" } },
+  crosshair: { mode: CrosshairMode.Normal },
+  rightPriceScale: { borderColor: "#2a2f3a", minimumWidth: 90 },
+  timeScale: { borderColor: "#2a2f3a", timeVisible: true },
+  localization: { locale: "th-TH" },
+};
+
+// bars: [{t (unix seconds), o, h, l, c, v}], lines: [{t0, v0, t1, v1, color, title}]
+export function drawChart(container, bars, lines = [], title = "") {
+  container.innerHTML = "";
+  const head = document.createElement("div");
+  head.className = "chart-title";
+  head.textContent = title;
+  const top = document.createElement("div"), bottom = document.createElement("div");
+  container.append(head, top, bottom);
+  const width = container.clientWidth || 800;
+  const price = createChart(top, { ...THEME, width, height: 360 });
+  const pane = createChart(bottom, { ...THEME, width, height: 150 });
+
+  const candles = price.addCandlestickSeries({ upColor: "#22c55e", downColor: "#ef4444", borderVisible: false,
+                                               wickUpColor: "#22c55e", wickDownColor: "#ef4444" });
+  candles.setData(bars.map(b => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
+
+  const closes = bars.map(b => b.c);
+  const line = (vals, color, w = 1) => {
+    const s = price.addLineSeries({ color, lineWidth: w, priceLineVisible: false, lastValueVisible: false });
+    s.setData(bars.map((b, i) => ({ time: b.t, value: vals[i] })).map(p => (p.value == null ? { time: p.time } : p)));
+  };
+  line(ema(closes, 50), "#f59e0b");
+  line(ema(closes, 200), "#a78bfa");
+
+  for (const l of lines) {
+    if (!l) continue;
+    const s = price.addLineSeries({ color: l.color, lineWidth: 2, lineStyle: LineStyle.Solid,
+                                    priceLineVisible: false, lastValueVisible: false, title: l.title });
+    s.setData([{ time: l.t0, value: l.v0 }, { time: l.t1, value: l.v1 }]);
+  }
+
+  const [m, sg, h] = macd(closes);
+  const hist = pane.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+  hist.setData(bars.map((b, i) => ({ time: b.t, value: h[i], color: h[i] >= 0 ? "#22c55e88" : "#ef444488" })).map(p => (p.value == null ? { time: p.time } : p)));
+  const ml = pane.addLineSeries({ color: "#3b82f6", lineWidth: 1, priceLineVisible: false, title: "MACD" });
+  ml.setData(bars.map((b, i) => ({ time: b.t, value: m[i] })).map(p => (p.value == null ? { time: p.time } : p)));
+  const sl = pane.addLineSeries({ color: "#f97316", lineWidth: 1, priceLineVisible: false, title: "Signal" });
+  sl.setData(bars.map((b, i) => ({ time: b.t, value: sg[i] })).map(p => (p.value == null ? { time: p.time } : p)));
+  ml.createPriceLine({ price: 0, color: "#8a90a0", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false });
+
+  // Show the last ~150 bars, and keep both panes scrolled together.
+  const n = bars.length;
+  price.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 150), to: n + 3 });
+  let syncing = false;
+  const sync = (from, to) => r => { if (r && !syncing) { syncing = true; to.timeScale().setVisibleLogicalRange(r); syncing = false; } };
+  price.timeScale().subscribeVisibleLogicalRangeChange(sync(price, pane));
+  pane.timeScale().subscribeVisibleLogicalRangeChange(sync(pane, price));
+  pane.timeScale().setVisibleLogicalRange(price.timeScale().getVisibleLogicalRange());
+}
+
+// Fallback when we have no candles for a stock: TradingView's free embedded chart, with MACD.
+export function tradingViewWidget(container, tvSymbol, interval) {
+  const iv = { "15m": "15", "1h": "60", "4h": "240", "1d": "D", "1w": "W" }[interval] || "D";
+  const params = new URLSearchParams({ symbol: tvSymbol, interval: iv, theme: "dark", locale: "th_TH",
+                                       studies: "MACD@tv-basicstudies", hide_side_toolbar: "1" });
+  container.innerHTML = `<p class="muted">ยังไม่มีข้อมูลแท่งเทียนของตัวนี้ในไทม์เฟรมนี้ จึงแสดงกราฟจาก TradingView แทน (ไม่มีเส้นเทรนไลน์)</p>`;
+  const f = document.createElement("iframe");
+  f.src = `https://s.tradingview.com/widgetembed/?${params}`;
+  f.style.cssText = "width:100%;height:520px;border:0";
+  container.append(f);
+}

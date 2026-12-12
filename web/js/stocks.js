@@ -59,17 +59,29 @@ async function trendlines(market, interval) {
   return r.ok ? r.json() : null;
 }
 
-export async function screen(market, interval, withTrendlines) {
-  const rows = (await tvRows(market, interval)).map(r => ({ ...r }));
+// Rows on one timeframe: {symbol: row}, plus a note about trendline data.
+export async function tfRows(market, interval, withTrendlines) {
+  const out = {};
+  for (const r of await tvRows(market, interval)) out[r.symbol] = { ...r };
   let note = null;
   if (withTrendlines) {
     const tl = await trendlines(market, interval);
     if (!tl) {
       note = `เทรนไลน์ของหุ้นมีเฉพาะไทม์เฟรม ${TRENDLINE_INTERVALS.join(", ")} และต้องรอระบบคำนวณรอบแรกก่อน`;
     } else {
-      rows.forEach(r => Object.assign(r, tl.symbols[r.symbol] || {}));
-      note = `เทรนไลน์หุ้น ณ ${tl.as_of} (${tl.count} ตัวแรกตามมูลค่าซื้อขาย อัปเดตทุก 30 นาทีในวันทำการ)`;
+      for (const [sym, f] of Object.entries(tl.symbols)) if (out[sym]) Object.assign(out[sym], f);
+      note = `เทรนไลน์หุ้น ${interval} ณ ${tl.as_of} (${tl.count} ตัวแรกตามมูลค่าซื้อขาย อัปเดตทุก 30 นาทีในวันทำการ)`;
     }
   }
-  return { rows, note };
+  return { rows: out, note };
 }
+
+// Candles and trendlines for a chart, if the data job saved them for this stock.
+export async function chartData(market, interval, symbol) {
+  const r = await fetch(`data/candles/${market}-${interval}-${encodeURIComponent(symbol)}.json`, { cache: "no-cache" });
+  if (!r.ok) return null;
+  const d = await r.json();
+  return { bars: d.bars.map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v })), sup: d.sup, res: d.res };
+}
+
+export const tradingViewSymbol = (market, symbol) => (market === "th" ? "SET:" : "") + symbol;

@@ -1,19 +1,22 @@
-import { FIELDS, TRENDLINE_FIELDS, matches, matchesQuick, uses } from "./conditions.js";
+import { FIELDS, TRENDLINE_FIELDS, matchesMulti, matchesQuick, neededTimeframes, tfsOf, uses } from "./conditions.js";
 import * as crypto from "./crypto.js";
 import * as stocks from "./stocks.js";
 import { PRESETS } from "./presets.js";
 import * as store from "./store.js";
+import { drawChart, tradingViewWidget } from "./chart.js";
 
 const MARKETS = {
   crypto: { label: "คริปโต - Binance คู่ USDT (เรียลไทม์)", intervals: crypto.INTERVALS },
   th: { label: "หุ้นไทย - SET/mai (ดีเลย์ 15 นาที)", intervals: stocks.INTERVALS },
   us: { label: "หุ้นอเมริกา - NYSE/Nasdaq (ดีเลย์ 15 นาที)", intervals: stocks.INTERVALS },
 };
+const TF_CHOICES = [["", "ไทม์เฟรมหลัก"], ["15m", "15m"], ["1h", "1h"], ["4h", "4h"], ["1d", "1d"], ["1w", "1w"],
+                    ["1d|1w", "1d หรือ 1w"], ["1h|1d", "1h หรือ 1d"]];
 const OPS = [">", ">=", "<", "<=", "="];
-const BASE_COLS = ["symbol", "price", "change_pct", "turnover"];
+const QUICK = ["price", "change_pct", "turnover"];
 const ALERT_EVERY_MS = 5 * 60_000;
 const $ = id => document.getElementById(id);
-let timer = null, SAVED = [];
+let timer = null, SAVED = [], LAST = null;
 
 function el(tag, attrs = {}, children = []) {
   const e = document.createElement(tag);
@@ -23,41 +26,71 @@ function el(tag, attrs = {}, children = []) {
 }
 
 // ---------- screening ----------
-export async function runScreen(s, onProgress) {
-  let rows, note = null;
+// Returns {scanned, hits: [{symbol, byTf: {tf: row}}], notes, screen}
+export async function runScreen(s, onProgress = () => {}) {
+  const main = s.interval, conds = s.conditions;
+  const tfs = neededTimeframes(conds, main);
+  const data = {}, notes = [];
+  let symbols;
   if (s.market === "crypto") {
-    rows = await crypto.screen(s.interval, r => matchesQuick(r, s.conditions), onProgress);
+    let cands = await crypto.tickers(r => matchesQuick(r, conds));
+    symbols = cands.map(r => r.symbol);
+    for (const tf of tfs) {
+      // Only load the next timeframe for coins that still pass everything checked so far.
+      data[tf] = await crypto.tfRows(cands, tf, (d, n) => onProgress(`${tf} ${d}/${n}`));
+      cands = cands.filter(r => matchesMulti(byTfOf(data, r.symbol), conds, main, true));
+    }
   } else {
-    ({ rows, note } = await stocks.screen(s.market, s.interval, uses(s.conditions, s.sort, TRENDLINE_FIELDS)));
+    for (const tf of tfs) {
+      const needTl = uses(conds.filter(c => tfsOf(c, main).includes(tf)), tf === main ? s.sort : null, TRENDLINE_FIELDS);
+      const { rows, note } = await stocks.tfRows(s.market, tf, needTl);
+      data[tf] = rows;
+      if (note) notes.push(note);
+    }
+    symbols = Object.keys(data[main]);
   }
-  const hits = rows.filter(r => matches(r, s.conditions));
-  if (s.sort) hits.sort((a, b) => (a[s.sort] == null) - (b[s.sort] == null) || (b[s.sort] ?? 0) - (a[s.sort] ?? 0));
-  return { scanned: rows.length, hits, note };
+  const hits = symbols.map(sym => ({ symbol: sym, byTf: byTfOf(data, sym) }))
+    .filter(h => h.byTf[main] && matchesMulti(h.byTf, conds, main));
+  const key = h => h.byTf[main][s.sort];
+  if (s.sort) hits.sort((a, b) => (key(a) == null) - (key(b) == null) || (key(b) ?? 0) - (key(a) ?? 0));
+  return { scanned: symbols.length, hits, notes, screen: s };
+}
+
+function byTfOf(data, sym) {
+  const out = {};
+  for (const [tf, rows] of Object.entries(data)) if (rows[sym]) out[tf] = rows[sym];
+  return out;
 }
 
 // ---------- conditions UI ----------
-function fieldSelect(value) {
+function select(options, value) {
   const s = el("select");
-  for (const [k, label] of Object.entries(FIELDS)) s.append(el("option", { value: k, textContent: label }));
-  if (value) s.value = value;
+  for (const [k, label] of options) s.append(el("option", { value: k, textContent: label }));
+  if (value !== undefined) s.value = value;
   return s;
 }
+const fieldSelect = v => select(Object.entries(FIELDS), v);
 
 function addCondition(c = { field: "macd", op: ">", value: 0 }) {
   const field = fieldSelect(c.field);
-  const op = el("select");
-  OPS.forEach(o => op.append(el("option", { value: o, textContent: o })));
-  op.value = c.op;
-  const kind = el("select");
-  kind.append(el("option", { value: "num", textContent: "ตัวเลข" }), el("option", { value: "field", textContent: "ค่าอื่น" }));
+  const op = select(OPS.map(o => [o, o]), c.op);
+  const kind = select([["num", "ตัวเลข"], ["field", "ค่าอื่น"]], typeof c.value === "string" ? "field" : "num");
   const num = el("input", { type: "number", step: "any", value: typeof c.value === "number" ? c.value : 0 });
   const other = fieldSelect(typeof c.value === "string" ? c.value : "macd_signal");
-  kind.value = typeof c.value === "string" ? "field" : "num";
-  const sync = () => { num.hidden = kind.value !== "num"; other.hidden = kind.value !== "field"; };
-  kind.onchange = sync; sync();
+  const tf = select(TF_CHOICES, c.tf || "");
+  tf.title = "ไทม์เฟรมของเงื่อนไขนี้";
+  const sync = () => {
+    num.hidden = kind.value !== "num"; other.hidden = kind.value !== "field";
+    tf.hidden = QUICK.includes(field.value); // price, change and turnover don't depend on the timeframe
+  };
+  kind.onchange = sync; field.onchange = sync; sync();
   const row = el("div", { className: "row cond" });
-  row.append(field, op, kind, num, other, el("button", { textContent: "✕", title: "ลบ", onclick: () => row.remove() }));
-  row.read = () => ({ field: field.value, op: op.value, value: kind.value === "num" ? Number(num.value) : other.value });
+  row.append(tf, field, op, kind, num, other, el("button", { textContent: "✕", title: "ลบ", onclick: () => row.remove() }));
+  row.read = () => {
+    const out = { field: field.value, op: op.value, value: kind.value === "num" ? Number(num.value) : other.value };
+    if (tf.value && !QUICK.includes(field.value)) out.tf = tf.value;
+    return out;
+  };
   $("conditions").append(row);
 }
 
@@ -94,34 +127,115 @@ function fmt(v, col) {
   return a >= 1000 ? v.toFixed(0) : a >= 1 ? v.toFixed(2) : v.toPrecision(4);
 }
 
+// ---------- results ----------
+function columns(s) {
+  const main = s.interval;
+  const cols = [["price", main], ["change_pct", main], ["turnover", main]];
+  const add = (f, tf) => { if (f in FIELDS && !cols.some(([a, b]) => a === f && (b === tf || QUICK.includes(f)))) cols.push([f, tf]); };
+  for (const c of s.conditions) {
+    for (const tf of tfsOf(c, main)) {
+      add(c.field, tf);
+      if (typeof c.value === "string") add(c.value, tf);
+    }
+  }
+  add(s.sort, main);
+  return cols;
+}
+
+function renderResults(res) {
+  const s = res.screen;
+  const multi = neededTimeframes(s.conditions, s.interval).length > 1;
+  const cols = columns(s);
+  const table = $("results");
+  table.innerHTML = "";
+  table.append(el("tr", {}, [el("th", { textContent: "ชื่อ" }),
+    ...cols.map(([f, tf]) => el("th", { textContent: FIELDS[f] + (multi && !QUICK.includes(f) ? ` [${tf}]` : "") })),
+    el("th", { textContent: "กราฟ" })]));
+  for (const h of res.hits) {
+    const tr = el("tr", { className: "hit" }, [el("td", { textContent: h.symbol }),
+      ...cols.map(([f, tf]) => {
+        const v = (h.byTf[tf] || h.byTf[s.interval] || {})[f];
+        return el("td", { textContent: fmt(v, f), className: f === "change_pct" && v != null ? (v >= 0 ? "pos" : "neg") : "" });
+      }),
+      el("td", {}, [el("button", { textContent: "ดูกราฟ", onclick: e => { e.stopPropagation(); showChart(h, s); } })])]);
+    tr.onclick = () => showChart(h, s);
+    table.append(tr);
+  }
+}
+
 async function run() {
   const s = currentScreen();
   const t0 = performance.now();
   $("status").textContent = "กำลังสแกน…";
   $("run").disabled = true;
   try {
-    const { scanned, hits, note } = await runScreen(s, (d, n) => { $("status").textContent = `กำลังสแกน… ${d}/${n}`; });
-    $("count").textContent = `(${hits.length} จาก ${scanned} ตัว)`;
+    const res = await runScreen(s, p => { $("status").textContent = `กำลังสแกน… ${p}`; });
+    LAST = res;
+    $("count").textContent = `(${res.hits.length} จาก ${res.scanned} ตัว)`;
     $("status").textContent = `อัปเดต ${new Date().toLocaleTimeString("th-TH")} · ${((performance.now() - t0) / 1000).toFixed(1)} วินาที`;
-    $("note").textContent = note || "";
-    const used = new Set(BASE_COLS);
-    s.conditions.forEach(c => { used.add(c.field); if (typeof c.value === "string") used.add(c.value); });
-    used.add(s.sort);
-    const cols = [...used].filter(c => c === "symbol" || c in FIELDS);
-    const table = $("results");
-    table.innerHTML = "";
-    table.append(el("tr", {}, cols.map(c => el("th", { textContent: c === "symbol" ? "ชื่อ" : FIELDS[c] }))));
-    for (const r of hits) {
-      table.append(el("tr", {}, cols.map(c => {
-        const v = r[c];
-        return el("td", { textContent: fmt(v, c), className: c === "change_pct" && v != null ? (v >= 0 ? "pos" : "neg") : "" });
-      })));
-    }
+    $("note").textContent = [...new Set(res.notes)].join(" · ");
+    renderResults(res);
+    if (res.hits.length) showChart(res.hits[0], s, false);
+    else $("chart-panel").hidden = true;
   } catch (e) {
     $("status").textContent = "เกิดข้อผิดพลาด: " + e.message;
   } finally {
     $("run").disabled = false;
   }
+}
+
+// ---------- charts ----------
+const LINE_STYLE = { sup: { color: "#ef4444", title: "เทรนไลน์ขาขึ้น" }, res: { color: "#22c55e", title: "เส้นกด" } };
+
+async function showChart(hit, s, scroll = true) {
+  const panel = $("chart-panel");
+  panel.hidden = false;
+  $("chart-symbol").textContent = hit.symbol;
+  const tabs = $("chart-tabs");
+  tabs.innerHTML = "";
+  // Timeframes used by the screen; start on the one with a trendline condition, if any.
+  const tfs = neededTimeframes(s.conditions, s.interval);
+  const tlTf = s.conditions.filter(c => TRENDLINE_FIELDS.has(c.field)).flatMap(c => tfsOf(c, s.interval))
+    .find(tf => { const r = hit.byTf[tf]; return r && (r.support_break || r.resistance_break); });
+  let current = tlTf || tfs[0];
+  const draw = async tf => {
+    current = tf;
+    [...tabs.children].forEach(b => b.classList.toggle("active", b.dataset.tf === tf));
+    const box = $("chart");
+    box.innerHTML = `<p class="muted">กำลังโหลดกราฟ ${hit.symbol} ${tf}…</p>`;
+    try {
+      let bars, sup = null, res = null;
+      if (s.market === "crypto") {
+        bars = crypto.closedBars(await crypto.candles(hit.byTf[s.interval]._pair, tf));
+        const r = hit.byTf[tf] || {};
+        sup = r._sup_line; res = r._res_line;
+        if (!(tf in hit.byTf)) { // timeframe not loaded during the scan: work the lines out now
+          const { trendlineFields } = await import("./trendlines.js");
+          const f = trendlineFields(bars.map(b => b.h), bars.map(b => b.l), bars.map(b => b.c), bars.map(b => b.v), bars.map(b => b.t));
+          sup = f._sup_line; res = f._res_line;
+        }
+      } else {
+        const d = await stocks.chartData(s.market, tf, hit.symbol);
+        if (!d) { tradingViewWidget(box, stocks.tradingViewSymbol(s.market, hit.symbol), tf); return; }
+        ({ bars, sup, res } = d);
+      }
+      const lines = [];
+      if (sup) lines.push({ ...sup, ...LINE_STYLE.sup });
+      if (res) lines.push({ ...res, ...LINE_STYLE.res });
+      const label = lines.length ? " · " + lines.map(l => (l.title === "เส้นกด" ? "ทะลุ" : "หลุด") + l.title).join(", ") : "";
+      drawChart(box, bars, lines, `${hit.symbol} ${tf} · เส้นส้ม EMA 50 · เส้นม่วง EMA 200${label}`);
+    } catch (e) {
+      box.innerHTML = `<p class="muted">โหลดกราฟไม่สำเร็จ: ${e.message}</p>`;
+    }
+  };
+  const all = [...new Set([...tfs, ...MARKETS[s.market].intervals])];
+  for (const tf of all) {
+    const b = el("button", { textContent: tf, onclick: () => draw(tf) });
+    b.dataset.tf = tf;
+    tabs.append(b);
+  }
+  await draw(current);
+  if (scroll) panel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 // ---------- saved screens ----------
@@ -173,7 +287,7 @@ async function checkAlerts() {
   for (const s of store.listScreens().filter(x => x.alert)) {
     try {
       const { hits } = await runScreen(s);
-      const fresh = store.recordHits(s.id, hits.map(r => r.symbol));
+      const fresh = store.recordHits(s.id, hits.map(h => h.symbol));
       if (fresh && fresh.length) {
         store.addAlert(s, fresh);
         if ("Notification" in window && Notification.permission === "granted") {
@@ -214,6 +328,7 @@ $("delete").onclick = deleteScreen;
 $("check").onclick = async () => { $("check").disabled = true; await checkAlerts(); $("check").disabled = false; };
 $("clear").onclick = () => { store.clearAlerts(); showAlerts(); };
 $("auto").onchange = () => { clearInterval(timer); if ($("auto").checked) timer = setInterval(run, 60_000); };
+$("chart-close").onclick = () => { $("chart-panel").hidden = true; };
 showAlerts();
 run().then(checkAlerts);
 setInterval(checkAlerts, ALERT_EVERY_MS);
