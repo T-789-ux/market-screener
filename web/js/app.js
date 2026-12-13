@@ -132,6 +132,7 @@ function fmt(v, col) {
 function columns(s) {
   const main = s.interval;
   const cols = [["price", main], ["change_pct", main], ["turnover", main]];
+  if (s.market === "th") cols.push(["xd", main]);
   const add = (f, tf) => { if (f in FIELDS && !cols.some(([a, b]) => a === f && (b === tf || QUICK.includes(f)))) cols.push([f, tf]); };
   for (const c of s.conditions) {
     for (const tf of tfsOf(c, main)) {
@@ -143,6 +144,15 @@ function columns(s) {
   return cols;
 }
 
+// "12 มี.ค. 69 · 0.26 บาท", highlighted when the XD date was within the last 30 days.
+function xdCell(r) {
+  if (!r || !r.div_last_xd) return el("td", { textContent: "–" });
+  const recent = r.div_days_since_xd != null && r.div_days_since_xd <= 30;
+  return el("td", { className: recent ? "xd recent" : "xd",
+                    textContent: `${thDate(r.div_last_xd)} · ${r.div_last_amount} บาท`,
+                    title: `ขึ้น XD มาแล้ว ${r.div_days_since_xd} วัน` });
+}
+
 function renderResults(res) {
   const s = res.screen;
   const multi = neededTimeframes(s.conditions, s.interval).length > 1;
@@ -150,11 +160,12 @@ function renderResults(res) {
   const table = $("results");
   table.innerHTML = "";
   table.append(el("tr", {}, [el("th", { textContent: "ชื่อ" }),
-    ...cols.map(([f, tf]) => el("th", { textContent: FIELDS[f] + (multi && !QUICK.includes(f) ? ` [${tf}]` : "") })),
+    ...cols.map(([f, tf]) => el("th", { textContent: f === "xd" ? "XD ล่าสุด" : FIELDS[f] + (multi && !NO_TF(f) ? ` [${tf}]` : "") })),
     el("th", { textContent: "กราฟ" })]));
   for (const h of res.hits) {
     const tr = el("tr", { className: "hit" }, [el("td", { textContent: h.symbol }),
       ...cols.map(([f, tf]) => {
+        if (f === "xd") return xdCell(h.byTf[s.interval]);
         const v = (h.byTf[tf] || h.byTf[s.interval] || {})[f];
         return el("td", { textContent: fmt(v, f), className: f === "change_pct" && v != null ? (v >= 0 ? "pos" : "neg") : "" });
       }),
@@ -239,7 +250,13 @@ async function showChart(hit, s, scroll = true) {
       if (sup && want.has("sup")) lines.push({ ...sup, ...LINE_STYLE.sup });
       if (res && want.has("res")) lines.push({ ...res, ...LINE_STYLE.res });
       const label = lines.length ? " · " + lines.map(l => (l.title === "เส้นกด" ? "ทะลุ" : "หลุด") + l.title).join(", ") : "";
-      drawChart(box, bars, lines, `${hit.symbol} ${tf} · เส้นส้ม EMA 50 · เส้นม่วง EMA 200${label}`);
+      let markers = [], xdNote = "";
+      if (s.market === "th") {
+        const dv = await stocks.dividends();
+        const d = dv && dv.symbols[hit.symbol];
+        if (d) { markers = d.recent.map(x => ({ date: x.date, text: `XD ${x.amount}` })); xdNote = " · ลูกศรเหลือง = วันขึ้น XD"; }
+      }
+      drawChart(box, bars, lines, `${hit.symbol} ${tf} · เส้นส้ม EMA 50 · เส้นม่วง EMA 200${label}${xdNote}`, markers);
     } catch (e) {
       box.innerHTML = `<p class="muted">โหลดกราฟไม่สำเร็จ: ${e.message}</p>`;
     }
@@ -291,8 +308,17 @@ async function showDividends(hit, s) {
     ]));
   }
   box.append(table);
-  box.append(el("p", { className: "muted", textContent:
-    "วันขึ้น XD ล่าสุด: " + d.recent.map(x => `${thDate(x.date)} ${x.amount} บาท`).join(" · ") }));
+  box.append(el("h3", { textContent: "วันขึ้น XD ล่าสุด" }));
+  const xd = el("div", { className: "xd-list" });
+  d.recent.forEach((x, i) => {
+    const days = Math.round((Date.now() - Date.parse(x.date + "T00:00:00+07:00")) / 86400000);
+    xd.append(el("div", { className: "xd-chip" + (i === 0 ? " latest" : "") }, [
+      el("b", { textContent: thDate(x.date) }),
+      el("span", { textContent: `${x.amount} บาท/หุ้น` }),
+      el("span", { className: "muted", textContent: i === 0 ? `ล่าสุด · ${days} วันก่อน` : `${days} วันก่อน` }),
+    ]));
+  });
+  box.append(xd);
   box.append(el("p", { className: "muted", textContent:
     `ผลตอบแทนรายปี = ปันผลรวมของปี ÷ ราคาปิดเฉลี่ยรายเดือนของปีนั้น · ข้อมูลจาก Yahoo Finance และ TradingView ณ ${dv.as_of}` }));
 }

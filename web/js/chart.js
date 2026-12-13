@@ -12,7 +12,8 @@ const THEME = {
 };
 
 // bars: [{t (unix seconds), o, h, l, c, v}], lines: [{t0, v0, t1, v1, color, title}]
-export function drawChart(container, bars, lines = [], title = "") {
+// markers: [{date: "YYYY-MM-DD", text}] are placed under the first bar on or after that date.
+export function drawChart(container, bars, lines = [], title = "", markers = []) {
   container.innerHTML = "";
   const head = document.createElement("div");
   head.className = "chart-title";
@@ -26,6 +27,18 @@ export function drawChart(container, bars, lines = [], title = "") {
   const candles = price.addCandlestickSeries({ upColor: "#22c55e", downColor: "#ef4444", borderVisible: false,
                                                wickUpColor: "#22c55e", wickDownColor: "#ef4444" });
   candles.setData(bars.map(b => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
+
+  const ms = [];
+  for (const m of markers) {
+    const t = Date.parse(m.date + "T00:00:00+07:00") / 1000;
+    let i = bars.findIndex(b => b.t >= t);
+    if (i < 0) continue;
+    if (i > 0 && bars[i].t > t && bars[i - 1].t <= t) i -= 1; // weekly/monthly bar that contains the date
+    if (bars[i].t > t + 7 * 86400) continue; // date is before the first bar
+    ms.push({ time: bars[i].t, position: "belowBar", color: "#facc15", shape: "arrowUp", text: m.text });
+  }
+  ms.sort((a, b) => a.time - b.time);
+  if (ms.length) candles.setMarkers(ms);
 
   const closes = bars.map(b => b.c);
   const line = (vals, color, w = 1) => {
@@ -51,9 +64,12 @@ export function drawChart(container, bars, lines = [], title = "") {
   sl.setData(bars.map((b, i) => ({ time: b.t, value: sg[i] })).map(p => (p.value == null ? { time: p.time } : p)));
   ml.createPriceLine({ price: 0, color: "#8a90a0", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false });
 
-  // Show the last ~150 bars, and keep both panes scrolled together.
+  // Keep both panes scrolled together.
   const n = bars.length;
-  price.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 150), to: n + 3 });
+  // Show the last ~150 bars, or back to the latest XD marker if that is earlier.
+  let from = n - 150;
+  if (ms.length) from = Math.min(from, bars.findIndex(b => b.t === ms[ms.length - 1].time) - 10);
+  price.timeScale().setVisibleLogicalRange({ from: Math.max(0, from), to: n + 3 });
   let syncing = false;
   const sync = (from, to) => r => { if (r && !syncing) { syncing = true; to.timeScale().setVisibleLogicalRange(r); syncing = false; } };
   price.timeScale().subscribeVisibleLogicalRangeChange(sync(price, pane));

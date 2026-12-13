@@ -37,3 +37,8 @@ td button { padding: 2px 8px; font-size: 12px; }
 .div-table { max-width: 640px; }
 .bar-cell { width: 35%; }
 .bar { height: 10px; background: var(--accent); border-radius: 3px; min-width: 1px; }
+h3 { font-size: 14px; color: var(--muted); margin: 16px 0 8px; }
+.xd-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.xd-chip { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; background: #0f1115; }
+.xd-chip.latest { border-color: #facc15; }
+td.xd.recent { color: #facc15; font-weight: 600; }

@@ -91,7 +91,7 @@ export async function dividends() {
   if (!DIVS) DIVS = fetch("data/dividends-th.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   return DIVS;
 }
-const DIV_FIELDS = ["div_avg_yield_5y", "div_paid_years_10y", "div_days_since_xd"];
+const DIV_FIELDS = ["div_avg_yield_5y", "div_paid_years_10y", "div_days_since_xd", "div_last_xd", "div_last_amount"];
 
 // Candles and trendlines for a chart, if the data job saved them for this stock.
 export async function chartData(market, interval, symbol) {
