@@ -40,18 +40,19 @@ def summarize(chart: dict, this_year: int) -> dict | None:
     for t, c in zip(ts, closes):
         if c:
             avg_close[_year(t)].append(c)
-    by_year = defaultdict(lambda: {"dps": 0.0, "times": 0})
+    by_year = defaultdict(lambda: {"dps": 0.0, "times": 0, "xd": []})
     for d in divs:
         y = by_year[_year(d["date"])]
         y["dps"] += d["amount"]
         y["times"] += 1
+        y["xd"].append({"date": time.strftime("%Y-%m-%d", time.gmtime(d["date"] + 7 * 3600)), "amount": round(d["amount"], 4)})
     years = []
     for y in range(this_year - YEARS, this_year + 1):  # 10 full years + this year
         v = by_year.get(y)
         px = avg_close.get(y)
         avg = sum(px) / len(px) if px else None
         dps = round(v["dps"], 4) if v else 0
-        years.append({"year": y, "dps": dps, "times": v["times"] if v else 0,
+        years.append({"year": y, "dps": dps, "times": v["times"] if v else 0, "xd": v["xd"] if v else [],
                       "yield": round(dps / avg * 100, 2) if avg and dps else 0})
     full = [y for y in years if y["year"] < this_year]  # finished years only
     last5 = full[-5:]

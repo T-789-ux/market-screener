@@ -273,6 +273,7 @@ async function showChart(hit, s, scroll = true) {
 }
 
 // ---------- dividends (Thai stocks) ----------
+const thDayMonth = iso => new Date(iso + "T00:00:00+07:00").toLocaleDateString("th-TH", { day: "numeric", month: "short" });
 const thDate = iso => new Date(iso + "T00:00:00+07:00").toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" });
 
 async function showDividends(hit, s) {
@@ -294,7 +295,7 @@ async function showDividends(hit, s) {
   box.append(el("div", { className: "stats" }, stats.map(([k, v]) => el("div", {}, [el("span", { className: "muted", textContent: k }), el("b", { textContent: v })]))));
   const max = Math.max(...d.years.map(y => y.dps), 0.0001);
   const table = el("table", { className: "div-table" });
-  table.append(el("tr", {}, ["ปี", "ปันผลรวม (บาท/หุ้น)", "", "จำนวนครั้ง", "ผลตอบแทน (%)"].map(t => el("th", { textContent: t }))));
+  table.append(el("tr", {}, ["ปี", "ปันผลรวม (บาท/หุ้น)", "", "ผลตอบแทน (%)", "วันขึ้น XD (บาท/หุ้น)"].map(t => el("th", { textContent: t }))));
   const thisYear = d.years[d.years.length - 1].year;
   for (const y of [...d.years].reverse()) {
     const bar = el("div", { className: "bar" });
@@ -303,8 +304,10 @@ async function showDividends(hit, s) {
       el("td", { textContent: `${y.year + 543}${y.year === thisYear ? " (ปีนี้)" : ""}` }),
       el("td", { textContent: y.dps ? y.dps.toFixed(2) : "–" }),
       el("td", { className: "bar-cell" }, [bar]),
-      el("td", { textContent: y.times || "–" }),
       el("td", { textContent: y.yield ? y.yield.toFixed(2) : "–" }),
+      el("td", { className: "xd-days" }, (y.xd || []).length
+        ? y.xd.map(x => el("span", { className: "xd-tag", textContent: `${thDayMonth(x.date)} · ${x.amount}` }))
+        : [el("span", { className: "muted", textContent: "ไม่จ่าย" })]),
     ]));
   }
   box.append(table);

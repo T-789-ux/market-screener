@@ -34,7 +34,7 @@ tr.hit:hover td { background: #1f2430; }
 td button { padding: 2px 8px; font-size: 12px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 8px 0 12px; }
 .stats div { background: #0f1115; border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-.div-table { max-width: 640px; }
+
 .bar-cell { width: 35%; }
 .bar { height: 10px; background: var(--accent); border-radius: 3px; min-width: 1px; }
 h3 { font-size: 14px; color: var(--muted); margin: 16px 0 8px; }
@@ -42,3 +42,6 @@ h3 { font-size: 14px; color: var(--muted); margin: 16px 0 8px; }
 .xd-chip { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; background: #0f1115; }
 .xd-chip.latest { border-color: #facc15; }
 td.xd.recent { color: #facc15; font-weight: 600; }
+.div-table { max-width: 900px; }
+td.xd-days { text-align: left; white-space: normal; }
+.xd-tag { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; margin: 2px 4px 2px 0; font-size: 12px; background: #0f1115; }
