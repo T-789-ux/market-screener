@@ -14,6 +14,7 @@ const TF_CHOICES = [["", "ไทม์เฟรมหลัก"], ["15m", "15m"]
                     ["1d|1w", "1d หรือ 1w"], ["1h|1d", "1h หรือ 1d"]];
 const OPS = [">", ">=", "<", "<=", "="];
 const QUICK = ["price", "change_pct", "turnover"];
+const NO_TF = f => QUICK.includes(f) || f.startsWith("div_");
 const ALERT_EVERY_MS = 5 * 60_000;
 const $ = id => document.getElementById(id);
 let timer = null, SAVED = [], LAST = null;
@@ -81,14 +82,14 @@ function addCondition(c = { field: "macd", op: ">", value: 0 }) {
   tf.title = "ไทม์เฟรมของเงื่อนไขนี้";
   const sync = () => {
     num.hidden = kind.value !== "num"; other.hidden = kind.value !== "field";
-    tf.hidden = QUICK.includes(field.value); // price, change and turnover don't depend on the timeframe
+    tf.hidden = NO_TF(field.value); // price, change, turnover and dividends don't depend on the timeframe
   };
   kind.onchange = sync; field.onchange = sync; sync();
   const row = el("div", { className: "row cond" });
   row.append(tf, field, op, kind, num, other, el("button", { textContent: "✕", title: "ลบ", onclick: () => row.remove() }));
   row.read = () => {
     const out = { field: field.value, op: op.value, value: kind.value === "num" ? Number(num.value) : other.value };
-    if (tf.value && !QUICK.includes(field.value)) out.tf = tf.value;
+    if (tf.value && !NO_TF(field.value)) out.tf = tf.value;
     return out;
   };
   $("conditions").append(row);
@@ -250,7 +251,50 @@ async function showChart(hit, s, scroll = true) {
     tabs.append(b);
   }
   await draw(current);
+  showDividends(hit, s);
   if (scroll) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ---------- dividends (Thai stocks) ----------
+const thDate = iso => new Date(iso + "T00:00:00+07:00").toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" });
+
+async function showDividends(hit, s) {
+  const box = $("dividends");
+  box.innerHTML = "";
+  if (s.market !== "th") return;
+  const dv = await stocks.dividends();
+  const d = dv && dv.symbols[hit.symbol];
+  const r = hit.byTf[s.interval] || {};
+  box.append(el("h2", { textContent: `สถิติปันผล ${hit.symbol}` }));
+  if (!d) { box.append(el("p", { className: "muted", textContent: "ไม่พบประวัติการจ่ายปันผลของหุ้นตัวนี้" })); return; }
+  const f = (v, suffix = "") => (v == null ? "–" : (typeof v === "number" ? +v.toFixed(2) : v) + suffix);
+  const stats = [
+    ["ผลตอบแทนปัจจุบัน", f(r.div_yield, "%")], ["เฉลี่ย 5 ปี", f(d.div_avg_yield_5y, "%")],
+    ["อัตราการจ่ายจากกำไร", r.div_payout ? f(r.div_payout, "%") : "–"], ["จ่ายต่อเนื่อง", f(r.div_years, " ปี")],
+    ["เพิ่มขึ้นต่อเนื่อง", f(r.div_growth_years, " ปี")], ["จ่ายใน 10 ปีล่าสุด", `${d.div_paid_years_10y}/10 ปี`],
+    ["XD ล่าสุด", `${thDate(d.div_last_xd)} (${d.div_last_amount} บาท)`],
+  ];
+  box.append(el("div", { className: "stats" }, stats.map(([k, v]) => el("div", {}, [el("span", { className: "muted", textContent: k }), el("b", { textContent: v })]))));
+  const max = Math.max(...d.years.map(y => y.dps), 0.0001);
+  const table = el("table", { className: "div-table" });
+  table.append(el("tr", {}, ["ปี", "ปันผลรวม (บาท/หุ้น)", "", "จำนวนครั้ง", "ผลตอบแทน (%)"].map(t => el("th", { textContent: t }))));
+  const thisYear = d.years[d.years.length - 1].year;
+  for (const y of [...d.years].reverse()) {
+    const bar = el("div", { className: "bar" });
+    bar.style.width = `${(y.dps / max) * 100}%`;
+    table.append(el("tr", {}, [
+      el("td", { textContent: `${y.year + 543}${y.year === thisYear ? " (ปีนี้)" : ""}` }),
+      el("td", { textContent: y.dps ? y.dps.toFixed(2) : "–" }),
+      el("td", { className: "bar-cell" }, [bar]),
+      el("td", { textContent: y.times || "–" }),
+      el("td", { textContent: y.yield ? y.yield.toFixed(2) : "–" }),
+    ]));
+  }
+  box.append(table);
+  box.append(el("p", { className: "muted", textContent:
+    "วันขึ้น XD ล่าสุด: " + d.recent.map(x => `${thDate(x.date)} ${x.amount} บาท`).join(" · ") }));
+  box.append(el("p", { className: "muted", textContent:
+    `ผลตอบแทนรายปี = ปันผลรวมของปี ÷ ราคาปิดเฉลี่ยรายเดือนของปีนั้น · ข้อมูลจาก Yahoo Finance และ TradingView ณ ${dv.as_of}` }));
 }
 
 // ---------- saved screens ----------

@@ -35,6 +35,9 @@ jobs:
       - name: Build stock trendline data
         run: python scripts/build_trendlines.py
         continue-on-error: true   # the site still works without fresh trendline files
+      - name: Build Thai dividend history
+        run: python scripts/build_dividends.py
+        continue-on-error: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

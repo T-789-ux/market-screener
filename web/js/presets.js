@@ -22,6 +22,13 @@ export const PRESETS = [
       { field: "ema50", op: ">", value: "ema200", tf: "1d" },
       { field: "turnover", op: ">=", value: 2e7 },
     ] },
+  { name: "หุ้นไทย: ปันผลสูงและจ่ายสม่ำเสมอ", market: "th", interval: "1d", sort: "div_avg_yield_5y",
+    conditions: [
+      { field: "div_avg_yield_5y", op: ">=", value: 5 },
+      { field: "div_paid_years_10y", op: ">=", value: 9 },
+      { field: "div_payout", op: "<=", value: 100 },
+      { field: "turnover", op: ">=", value: 1e7 },
+    ] },
   { name: "คริปโต: MACD รายวันใต้ศูนย์", market: "crypto", interval: "1d", sort: "turnover",
     conditions: [{ field: "macd", op: "<", value: 0 }, { field: "turnover", op: ">=", value: 1e6 }] },
   { name: "คริปโต: หลุดเทรนไลน์ขาขึ้น 1H", market: "crypto", interval: "1h", sort: "sup_touches",

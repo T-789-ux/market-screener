@@ -32,3 +32,8 @@ body { font-family: system-ui, "Noto Sans Thai", "Sarabun", "Leelawadee UI", san
 tr.hit { cursor: pointer; }
 tr.hit:hover td { background: #1f2430; }
 td button { padding: 2px 8px; font-size: 12px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.stats div { background: #0f1115; border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.div-table { max-width: 640px; }
+.bar-cell { width: 35%; }
+.bar { height: 10px; background: var(--accent); border-radius: 3px; min-width: 1px; }

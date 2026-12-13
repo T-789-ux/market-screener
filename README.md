@@ -37,6 +37,13 @@ Crypto charts load from Binance. Stock charts use candles saved by the data job 
 a line; for other stocks or timeframes the page shows TradingView's free embedded chart instead.
 Charts use TradingView's Lightweight Charts library (Apache 2.0, `web/vendor/`).
 
+## Thai dividend statistics
+
+Thai stocks have dividend fields for screening (current yield, 5-year average yield, payout ratio, years paid in a row,
+years paid out of the last 10, days since the last XD date). Clicking a Thai stock shows its dividend history under the chart:
+yearly totals and yields for the last 10 years and recent XD dates. History comes from Yahoo Finance via
+`scripts/build_dividends.py` in the same GitHub Action; current yield, payout and streaks come from TradingView.
+
 ## Saved screens and alerts
 
 Name a screen and press **Save screen**; it appears under "My screens". Saved screens are stored in your

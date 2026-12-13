@@ -18,7 +18,9 @@ async function tvRows(market, interval) {
   if (hit && Date.now() - hit.t < 60_000) return hit.rows;
   const m = MARKETS[market], sfx = SUFFIX[interval];
   const tf = ["close", "volume", "RSI", "MACD.macd", "MACD.signal", "MACD.macd[1]", "MACD.signal[1]", "EMA50", "EMA200"];
-  const base = ["name", "description", "close", "change", "Value.Traded", "relative_volume_10d_calc", "sector", "industry", "typespecs"];
+  const base = ["name", "description", "close", "change", "Value.Traded", "relative_volume_10d_calc", "sector", "industry", "typespecs",
+                "dividends_yield_current", "dps_common_stock_prim_issue_fy", "dividend_payout_ratio_ttm",
+                "continuous_dividend_payout", "continuous_dividend_growth", "dps_common_stock_prim_issue_yoy_growth_fy"];
   const cols = base.concat(tf.map(c => c + sfx));
   const body = {
     filter: [{ left: "type", operation: "equal", right: "stock" },
@@ -47,6 +49,9 @@ async function tvRows(market, interval) {
       macd_pct: macd != null && close ? macd / close * 100 : null, macd_cross: cross,
       ema50: g("EMA50"), ema200: g("EMA200"),
       volume_ratio: interval === "1d" ? d.relative_volume_10d_calc : null,
+      div_yield: d.dividends_yield_current, div_dps: d.dps_common_stock_prim_issue_fy,
+      div_payout: d.dividend_payout_ratio_ttm, div_years: d.continuous_dividend_payout,
+      div_growth_years: d.continuous_dividend_growth, div_growth_pct: d.dps_common_stock_prim_issue_yoy_growth_fy,
     });
   }
   cache.set(key, { t: Date.now(), rows });
@@ -63,6 +68,10 @@ async function trendlines(market, interval) {
 export async function tfRows(market, interval, withTrendlines) {
   const out = {};
   for (const r of await tvRows(market, interval)) out[r.symbol] = { ...r };
+  if (market === "th") {
+    const dv = await dividends();
+    if (dv) for (const [sym, d] of Object.entries(dv.symbols)) if (out[sym]) DIV_FIELDS.forEach(f => { out[sym][f] = d[f]; });
+  }
   let note = null;
   if (withTrendlines) {
     const tl = await trendlines(market, interval);
@@ -75,6 +84,14 @@ export async function tfRows(market, interval, withTrendlines) {
   }
   return { rows: out, note };
 }
+
+// Thai dividend history built by the data job: {as_of, symbols: {SYM: {...}}}, cached per page load.
+let DIVS = null;
+export async function dividends() {
+  if (!DIVS) DIVS = fetch("data/dividends-th.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  return DIVS;
+}
+const DIV_FIELDS = ["div_avg_yield_5y", "div_paid_years_10y", "div_days_since_xd"];
 
 // Candles and trendlines for a chart, if the data job saved them for this stock.
 export async function chartData(market, interval, symbol) {

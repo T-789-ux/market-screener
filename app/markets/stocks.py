@@ -46,7 +46,7 @@ async def _tv_rows(client: httpx.AsyncClient, market: str, interval: str) -> lis
     m, sfx = MARKETS[market], TV_SUFFIX[interval]
     tf = ["close", "change", "volume", "RSI", "MACD.macd", "MACD.signal", "MACD.macd[1]", "MACD.signal[1]", "EMA50", "EMA200"]
     base = ["name", "description", "close", "change", "Value.Traded", "relative_volume_10d_calc",
-            "sector", "industry", "typespecs", "exchange", "update_mode"]
+            "sector", "industry", "typespecs", "exchange", "update_mode", "dividends_yield_current"]
     cols = base + [c + sfx for c in tf]
     body = {
         "filter": [
@@ -91,6 +91,7 @@ async def _tv_rows(client: httpx.AsyncClient, market: str, interval: str) -> lis
             "ema200": g("EMA200"),
             "volume_ratio": d["relative_volume_10d_calc"] if interval == "1d" else None,
             "delayed": d["update_mode"] != "streaming",
+            "div_yield": d["dividends_yield_current"],
         })
     _cache[key] = (time.time(), rows)
     return rows
