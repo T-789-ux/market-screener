@@ -99,3 +99,15 @@ test("active trendline is respected by every close since its start", () => {
   const cl = chartLines(bars);
   assert.ok("sup" in cl && "res" in cl);
 });
+
+import { barRow } from "../../web/js/bars.js";
+
+test("barRow works out indicators and trendlines from candles", () => {
+  const kl = JSON.parse(readFileSync(new URL("./btc_1h.json", import.meta.url)));
+  const bars = kl.map(k => ({ t: k[0] / 1000, o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
+  const r = barRow({ symbol: "BTC" }, bars);
+  assert.equal(r.close, bars.at(-1).c);
+  for (const f of ["rsi14", "macd", "macd_signal", "ema50", "ema200", "volume_ratio"]) assert.equal(typeof r[f], "number", f);
+  assert.ok([0, 1].includes(r.support_break) && [0, 1].includes(r.resistance_break));
+  assert.deepEqual(barRow({ symbol: "X" }, bars.slice(0, 10)), { symbol: "X" }); // too few bars
+});

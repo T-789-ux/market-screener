@@ -1,5 +1,8 @@
-// Thai and US stocks from TradingView's public screener (about 15 min delayed).
-// Trendline fields come from data/ files that a GitHub Action refreshes every 30 minutes.
+// Thai and US stocks. Prices, turnover and dividends come from TradingView's public screener (about 15 min delayed).
+// Thai stocks are screened like crypto: indicators and trendlines are worked out here from candles
+// (data/candles/th-*.json, refreshed by a GitHub Action every 30 minutes on weekdays).
+// US stocks use TradingView's indicator values, plus trendline files from the same job.
+import { rowsFromCandles } from "./bars.js";
 
 const TV = "https://scanner.tradingview.com/{region}/scan";
 export const MARKETS = {
@@ -68,10 +71,6 @@ async function trendlines(market, interval) {
 export async function tfRows(market, interval, withTrendlines) {
   const out = {};
   for (const r of await tvRows(market, interval)) out[r.symbol] = { ...r };
-  if (market === "th") {
-    const dv = await dividends();
-    if (dv) for (const [sym, d] of Object.entries(dv.symbols)) if (out[sym]) DIV_FIELDS.forEach(f => { out[sym][f] = d[f]; });
-  }
   let note = null;
   if (withTrendlines) {
     const tl = await trendlines(market, interval);
@@ -93,7 +92,50 @@ export async function dividends() {
 }
 const DIV_FIELDS = ["div_avg_yield_5y", "div_paid_years_10y", "div_days_since_xd", "div_last_xd", "div_last_amount"];
 
-// Candles and trendlines for a chart, if the data job saved them for this stock.
+// ---------- Thai stocks, screened from candles the same way as crypto ----------
+const TH_CONCURRENCY = 16;
+const BASE_FIELDS = ["symbol", "name", "sector", "price", "change_pct", "turnover", "div_yield", "div_dps", "div_payout",
+                     "div_years", "div_growth_years", "div_growth_pct"];
+let TH_META = null;
+const thMeta = () => (TH_META ??= fetch("data/candles-th.json", { cache: "no-cache" })
+  .then(r => (r.ok ? r.json() : null)).catch(() => null));
+
+// Price, change, turnover and dividends for every Thai stock that has candles and passes `prefilter`
+// (like crypto's 24h tickers).
+async function thTickers(prefilter) {
+  const [rows, meta, dv] = await Promise.all([tvRows("th", "1d"), thMeta(), dividends()]);
+  if (!meta) throw new Error("ยังไม่มีข้อมูลแท่งเทียนหุ้นไทย รอระบบดึงข้อมูลรอบแรกก่อน");
+  const have = new Set(meta.symbols);
+  const out = [];
+  for (const r of rows) {
+    if (!have.has(r.symbol)) continue;
+    const row = Object.fromEntries(BASE_FIELDS.map(f => [f, r[f]]));
+    const d = dv && dv.symbols[r.symbol];
+    if (d) DIV_FIELDS.forEach(f => { row[f] = d[f]; });
+    if (prefilter(row)) out.push(row);
+  }
+  return out;
+}
+
+const barCache = new Map();
+async function thBars(symbol, interval) {
+  const key = interval + symbol, hit = barCache.get(key);
+  if (hit && Date.now() - hit.t < 60_000) return hit.bars;
+  const r = await fetch(`data/candles/th-${interval}-${encodeURIComponent(symbol)}.json`, { cache: "no-cache" });
+  if (!r.ok) return null;
+  const bars = (await r.json()).bars.map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v }));
+  barCache.set(key, { t: Date.now(), bars });
+  return bars;
+}
+
+export const th = {
+  tickers: thTickers,
+  tfRows: (baseRows, interval, onProgress) => rowsFromCandles(baseRows, row => thBars(row.symbol, interval), TH_CONCURRENCY, onProgress),
+  bars: thBars,
+  note: async () => { const m = await thMeta(); return m && `แท่งเทียนหุ้นไทย ณ ${m.as_of} (อัปเดตทุก 30 นาทีในวันทำการ ใช้เฉพาะแท่งที่ปิดแล้ว)`; },
+};
+
+// Candles and trendlines for a US stock chart, if the data job saved them.
 export async function chartData(market, interval, symbol) {
   const r = await fetch(`data/candles/${market}-${interval}-${encodeURIComponent(symbol)}.json`, { cache: "no-cache" });
   if (!r.ok) return null;

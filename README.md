@@ -13,13 +13,18 @@ Everything runs in your browser; there is no server.
 | Market | Data | Freshness |
 | --- | --- | --- |
 | Crypto (Binance USDT spot) | Binance public market-data API, called from the browser | live price; indicators and trendlines on closed bars |
-| Thai stocks (SET/mai) | TradingView public screener, called from the browser | about 15 min delayed |
-| US stocks (NYSE, Nasdaq, AMEX) | same | about 15 min delayed |
-| Stock trendlines (1h, 1d, 1w) | Yahoo Finance candles, processed by GitHub Actions | refreshed every 30 min on weekdays |
+| Thai stocks (SET/mai) | price, turnover, dividends: TradingView public screener; indicators and trendlines: worked out in the browser from Yahoo Finance candles, like crypto | price about 15 min delayed; candles refreshed every 30 min on weekdays, closed bars only |
+| US stocks (NYSE, Nasdaq, AMEX) | TradingView public screener, called from the browser | about 15 min delayed |
+| US stock trendlines (1h, 1d, 1w) | Yahoo Finance candles, processed by GitHub Actions | refreshed every 30 min on weekdays |
 
-Yahoo Finance blocks browser requests, so `scripts/build_trendlines.py` runs in GitHub Actions
-(`.github/workflows/pages.yml`), writes `web/data/*.json`, and deploys the site together with that data.
-It covers the top 400 Thai and top 600 US stocks by turnover.
+Thai stocks are screened the same way as crypto: the page takes the stocks that pass the price and turnover
+conditions, loads 400 closed candles for each one on each timeframe the screen needs, and works out MACD, RSI,
+EMA, volume and trendlines with the same code as crypto (`web/js/bars.js`). That covers every Thai stock
+(about 840) on every timeframe (15m, 1h, 4h, 1d, 1w), and every Thai chart is drawn from those candles.
+
+Yahoo Finance blocks browser requests, so `scripts/build_candles.py` (Thai candles) and `scripts/build_trendlines.py`
+(top 600 US stocks) run in GitHub Actions (`.github/workflows/pages.yml`), write `web/data/`, and deploy the site
+together with that data. Yahoo has no 4h bars, so Thai 4h bars are joined from hourly bars at 10:00 and 14:00.
 
 TradingView and Yahoo endpoints are unofficial: fine for personal use, but they may change without notice.
 
@@ -33,8 +38,9 @@ or "1d หรือ 1w", which passes if the condition holds on either one. For 
 
 Click a result to see its chart: candles, EMA 50 (orange), EMA 200 (purple), the trendline that broke
 (red for an uptrend line, green for a downtrend line) and MACD underneath. Switch timeframes with the buttons.
-Crypto charts load from Binance. Stock charts use candles saved by the data job for every stock that broke
-a line; for other stocks or timeframes the page shows TradingView's free embedded chart instead.
+Crypto charts load from Binance and Thai stock charts from the saved Thai candles. US stock charts use candles
+saved by the data job for every stock that broke a line; for other US stocks or timeframes the page shows
+TradingView's free embedded chart instead.
 Charts use TradingView's Lightweight Charts library (Apache 2.0, `web/vendor/`).
 
 ## Thai dividend statistics
@@ -62,15 +68,16 @@ The same workflow also runs on a schedule and can be started by hand from the Ac
 
 - `web/` – the site: `index.html`, `style.css`, `js/`
   - `js/crypto.js`, `js/stocks.js` – data
-  - `js/indicators.js`, `js/trendlines.js`, `js/conditions.js` – calculations
+  - `js/bars.js`, `js/indicators.js`, `js/trendlines.js`, `js/conditions.js` – calculations
   - `js/presets.js`, `js/store.js`, `js/app.js` – presets, saved screens, page logic
-- `scripts/build_trendlines.py`, `app/` – the trendline job for stocks (Python)
+- `scripts/build_candles.py` – the Thai candle job; `scripts/build_trendlines.py`, `app/` – the US trendline job (Python)
 - `tests/` – Python tests (`pytest`) and JS tests (`node --test tests/js/test.mjs`)
 
 ## Run locally
 
 ```bash
-python3 scripts/build_trendlines.py   # optional, needs: pip install -r requirements.txt
+python3 scripts/build_candles.py      # Thai candles, needs: pip install -r requirements.txt
+python3 scripts/build_trendlines.py   # optional, US trendlines
 python3 -m http.server -d web 8000
 ```
 

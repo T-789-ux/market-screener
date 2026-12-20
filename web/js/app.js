@@ -8,7 +8,7 @@ import { chartLines } from "./trendlines.js";
 
 const MARKETS = {
   crypto: { label: "คริปโต - Binance คู่ USDT (เรียลไทม์)", intervals: crypto.INTERVALS },
-  th: { label: "หุ้นไทย - SET/mai (ดีเลย์ 15 นาที)", intervals: stocks.INTERVALS },
+  th: { label: "หุ้นไทย - SET/mai (ราคาดีเลย์ 15 นาที)", intervals: stocks.INTERVALS },
   us: { label: "หุ้นอเมริกา - NYSE/Nasdaq (ดีเลย์ 15 นาที)", intervals: stocks.INTERVALS },
 };
 const TF_CHOICES = [["", "ไทม์เฟรมหลัก"], ["15m", "15m"], ["1h", "1h"], ["4h", "4h"], ["1d", "1d"], ["1w", "1w"],
@@ -34,14 +34,17 @@ export async function runScreen(s, onProgress = () => {}) {
   const tfs = neededTimeframes(conds, main);
   const data = {}, notes = [];
   let symbols;
-  if (s.market === "crypto") {
-    let cands = await crypto.tickers(r => matchesQuick(r, conds));
+  const src = s.market === "crypto" ? crypto : s.market === "th" ? stocks.th : null;
+  if (src) {
+    // Crypto and Thai stocks: indicators and trendlines from candles, worked out in the browser.
+    let cands = await src.tickers(r => matchesQuick(r, conds));
     symbols = cands.map(r => r.symbol);
     for (const tf of tfs) {
-      // Only load the next timeframe for coins that still pass everything checked so far.
-      data[tf] = await crypto.tfRows(cands, tf, (d, n) => onProgress(`${tf} ${d}/${n}`));
+      // Only load the next timeframe for symbols that still pass everything checked so far.
+      data[tf] = await src.tfRows(cands, tf, (d, n) => onProgress(`${tf} ${d}/${n}`));
       cands = cands.filter(r => matchesMulti(byTfOf(data, r.symbol), conds, main, true));
     }
+    if (src.note) notes.push(await src.note());
   } else {
     for (const tf of tfs) {
       const needTl = uses(conds.filter(c => tfsOf(c, main).includes(tf)), tf === main ? s.sort : null, TRENDLINE_FIELDS);
@@ -283,8 +286,10 @@ async function showChart(hit, s, scroll = true) {
     box.innerHTML = `<p class="muted">กำลังโหลดกราฟ ${hit.symbol} ${tf}…</p>`;
     try {
       let bars, sup = null, res = null;
-      if (s.market === "crypto") {
-        bars = crypto.closedBars(await crypto.candles(hit.byTf[s.interval]._pair, tf));
+      if (s.market === "crypto" || s.market === "th") {
+        bars = s.market === "crypto" ? crypto.closedBars(await crypto.candles(hit.byTf[s.interval]._pair, tf))
+                                     : await stocks.th.bars(hit.symbol, tf);
+        if (!bars) { tradingViewWidget(box, stocks.tradingViewSymbol(s.market, hit.symbol), tf); return; }
         const r = hit.byTf[tf] || {};
         sup = r._sup_line; res = r._res_line;
         if (!(tf in hit.byTf)) { // timeframe not loaded during the scan: work the lines out now

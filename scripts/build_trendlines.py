@@ -1,4 +1,4 @@
-"""Build stock trendline data for the static site (run by GitHub Actions).
+"""Build US stock trendline data for the static site (run by GitHub Actions).
 
 Yahoo Finance blocks browser requests, so candles for stocks are fetched here and written to:
   web/data/trendlines-<market>-<interval>.json   trendline fields for each stock
@@ -20,7 +20,7 @@ import httpx  # noqa: E402
 from app.markets import stocks  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "web" / "data"
-TOP = {"th": 400, "us": 600}
+TOP = {"us": 600}  # Thai stocks use scripts/build_candles.py and are screened in the browser
 INTERVALS = ["1h", "1d", "1w"]
 CHART_BARS = 300
 ALL_CHARTS_INTERVAL = "1h"

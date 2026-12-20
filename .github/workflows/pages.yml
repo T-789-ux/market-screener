@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "*/30 * * * 1-5"   # refresh stock trendlines every 30 min on weekdays (UTC)
+    - cron: "*/30 * * * 1-5"   # refresh stock candles and trendlines every 30 min on weekdays (UTC)
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,10 @@ jobs:
         run: |
           python -m pytest -q
           node --test tests/js/test.mjs
-      - name: Build stock trendline data
+      - name: Build Thai stock candles
+        run: python scripts/build_candles.py
+        continue-on-error: true   # the site still works without fresh candle files
+      - name: Build US stock trendline data
         run: python scripts/build_trendlines.py
         continue-on-error: true   # the site still works without fresh trendline files
       - name: Build Thai dividend history
