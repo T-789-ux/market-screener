@@ -72,3 +72,48 @@ export function trendlineFields(highs, lows, closes, volumes, times) {
   }
   return row;
 }
+
+// The best line price is still respecting (not broken), for drawing on a chart.
+// support: rising line under swing lows with every close since its first point above it.
+// resistance: falling line over swing highs with every close since its first point below it.
+export function findActive(highs, lows, closes, kind = "support", { lookback = 200, pivot = 3, minTouches = 3, tol = 0.004 } = {}) {
+  const n = closes.length;
+  if (n < pivot * 2 + 5) return null;
+  const support = kind === "support";
+  const src = support ? lows : highs;
+  const pts = pivots(src, n - lookback, n, pivot, support);
+  let best = null;
+  for (let ai = 0; ai < pts.length; ai++) {
+    const a = pts[ai];
+    for (let bi = ai + 1; bi < pts.length; bi++) {
+      const b = pts[bi];
+      const slope = (src[b] - src[a]) / (b - a);
+      if ((support && slope <= 0) || (!support && slope >= 0)) continue;
+      const line = x => src[a] + slope * (x - a);
+      let ok = true;
+      for (let x = a; x < n && ok; x++) {
+        ok = support ? closes[x] >= line(x) * (1 - tol) : closes[x] <= line(x) * (1 + tol);
+      }
+      if (!ok) continue;
+      const touches = pts.filter(p => p >= a && Math.abs(src[p] - line(p)) <= tol * line(p)).length;
+      if (touches < minTouches) continue;
+      if (!best || touches > best.touches || (touches === best.touches && n - 1 - a > best.line_len)) {
+        best = { touches, line_len: n - 1 - a, line_now: line(n - 1), start_idx: a, start_val: src[a], slope };
+      }
+    }
+  }
+  return best;
+}
+
+// Lines to draw on a chart of `bars` [{t, h, l, c}]: for each kind, the line price just broke
+// if there is one, otherwise the line price is still respecting. {sup, res}, each {t0, v0, t1, v1, broken} or null.
+export function chartLines(bars) {
+  const h = bars.map(b => b.h), l = bars.map(b => b.l), c = bars.map(b => b.c), t = bars.map(b => b.t);
+  const out = {};
+  for (const [name, kind] of [["sup", "support"], ["res", "resistance"]]) {
+    const brk = findBreak(h, l, c, null, kind);
+    const tl = brk || findActive(h, l, c, kind);
+    out[name] = tl ? { t0: t[tl.start_idx], v0: tl.start_val, t1: t[t.length - 1], v1: tl.line_now, broken: !!brk } : null;
+  }
+  return out;
+}

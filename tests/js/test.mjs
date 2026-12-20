@@ -74,3 +74,28 @@ test("conditions on several timeframes", () => {
   assert.ok(!matchesMulti({ ...byTf, "1w": { resistance_break: 0 } }, conds, "1d"));
   assert.ok(matchesMulti({ "1d": { macd: -1 } }, conds, "1d", true)); // partial: 1h and 1w not loaded yet
 });
+
+import { findActive, chartLines } from "../../web/js/trendlines.js";
+
+test("active trendline is respected by every close since its start", () => {
+  const kl = JSON.parse(readFileSync(new URL("./btc_1h.json", import.meta.url)));
+  let found = 0;
+  for (let end = 250; end <= kl.length; end += 10) {
+    const k = kl.slice(0, end);
+    const [h, l, c] = [2, 3, 4].map(j => k.map(x => +x[j]));
+    for (const kind of ["support", "resistance"]) {
+      const tl = findActive(h, l, c, kind);
+      if (!tl) continue;
+      found++;
+      assert.ok(tl.touches >= 3 && (kind === "support" ? tl.slope > 0 : tl.slope < 0));
+      for (let x = tl.start_idx; x < c.length; x++) {
+        const v = tl.start_val + tl.slope * (x - tl.start_idx);
+        assert.ok(kind === "support" ? c[x] >= v * 0.996 : c[x] <= v * 1.004, `end=${end} ${kind} x=${x}`);
+      }
+    }
+  }
+  assert.ok(found > 0);
+  const bars = kl.map(x => ({ t: x[0] / 1000, h: +x[2], l: +x[3], c: +x[4] }));
+  const cl = chartLines(bars);
+  assert.ok("sup" in cl && "res" in cl);
+});

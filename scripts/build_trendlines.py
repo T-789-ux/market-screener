@@ -3,7 +3,7 @@
 Yahoo Finance blocks browser requests, so candles for stocks are fetched here and written to:
   web/data/trendlines-<market>-<interval>.json   trendline fields for each stock
   web/data/candles/<market>-<interval>-<symbol>.json   candles and trendlines for the charts,
-      for every stock that broke a line on any timeframe
+      for every stock that broke a line on any timeframe, and for every stock on 1h
 """
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ OUT = Path(__file__).resolve().parent.parent / "web" / "data"
 TOP = {"th": 400, "us": 600}
 INTERVALS = ["1h", "1d", "1w"]
 CHART_BARS = 300
+ALL_CHARTS_INTERVAL = "1h"
 FIELDS = ["support_break", "resistance_break"] + [f"{k}_{f}" for k in ("sup", "res")
                                                   for f in ("touches", "length", "break_pct", "break_vol", "bars_since")]
 
@@ -47,11 +48,12 @@ async def build_market(market: str):
         (OUT / f"trendlines-{market}-{iv}.json").write_text(json.dumps(out, separators=(",", ":")))
         print(f"{market} {iv}: {len(data)} stocks in {time.time() - t:.0f}s", flush=True)
 
-    # Candles for charts: every stock with a break on any timeframe, all timeframes.
+    # Candles for charts: every stock with a break on any timeframe, all timeframes,
+    # plus every stock on ALL_CHARTS_INTERVAL (screens can ask for trendlines drawn there).
     broke = {s for rows in by_iv.values() for s, r in rows.items() if r["support_break"] or r["resistance_break"]}
     (OUT / "candles").mkdir(exist_ok=True)
     for iv, rows in by_iv.items():
-        for s in broke:
+        for s in (set(rows) if iv == ALL_CHARTS_INTERVAL else broke):
             r = rows.get(s)
             if not r:
                 continue
