@@ -15,7 +15,13 @@
         <label>ตลาด <select id="market"></select></label>
         <label>ไทม์เฟรม <select id="interval"></select></label>
         <label>เรียงตาม <select id="sort"></select></label>
-        <label title="เปิดกราฟที่ไทม์เฟรมนี้และวาดเทรนไลน์ขาขึ้นกับเส้นกดล่าสุดเสมอ แม้ไม่มีเงื่อนไขเทรนไลน์">วาดเทรนไลน์ที่ <select id="draw-tf"></select></label>
+      </div>
+      <h2>เลือกเงื่อนไขเร็ว <span class="muted">· เลือกแล้วจะเพิ่มลงในรายการเงื่อนไขข้างล่างให้</span></h2>
+      <div class="row quick" id="quick-macd"><b>MACD เทียบศูนย์</b></div>
+      <div class="row quick"><b>เทรนไลน์</b>
+        <label>ไทม์เฟรม <select id="tl-tf"></select></label>
+        <label>แบบ <select id="tl-kind"></select></label>
+        <span class="muted">กราฟจะเปิดที่ไทม์เฟรมนี้และขีดเทรนไลน์ขาขึ้นกับเส้นกดล่าสุดให้</span>
       </div>
       <h2>เงื่อนไข (ต้องผ่านทุกข้อ)</h2>
       <div id="conditions"></div>

@@ -87,13 +87,60 @@ function addCondition(c = { field: "macd", op: ">", value: 0 }) {
   };
   kind.onchange = sync; field.onchange = sync; sync();
   const row = el("div", { className: "row cond" });
-  row.append(tf, field, op, kind, num, other, el("button", { textContent: "✕", title: "ลบ", onclick: () => row.remove() }));
+  row.append(tf, field, op, kind, num, other, el("button", { textContent: "✕", title: "ลบ", onclick: () => { row.remove(); syncQuick(); } }));
   row.read = () => {
     const out = { field: field.value, op: op.value, value: kind.value === "num" ? Number(num.value) : other.value };
     if (tf.value && !NO_TF(field.value)) out.tf = tf.value;
     return out;
   };
   $("conditions").append(row);
+}
+
+// ---------- quick choices: MACD vs zero per timeframe, trendline timeframe and kind ----------
+// They write ordinary conditions into the list, and read back from it when the list changes.
+const QUICK_TFS = ["15m", "1h", "4h", "1d", "1w"];
+const TL_KINDS = [["draw", "ขีดเส้นอย่างเดียว (ไม่กรอง)"], ["sup", "หลุดเทรนไลน์ขาขึ้น"], ["res", "ทะลุเส้นกด"]];
+const condRows = () => [...document.querySelectorAll(".cond")];
+const isMacdZero = (c, tf) => c.field === "macd" && c.value === 0 && (c.op === "<" || c.op === ">") && (c.tf || $("interval").value) === tf;
+const isBreak = c => (c.field === "support_break" || c.field === "resistance_break") && c.op === "=" && c.value === 1 && !(c.tf || "").includes("|");
+
+function buildQuick() {
+  for (const tf of QUICK_TFS) {
+    const s = select([["", "ไม่สนใจ"], ["<", "ใต้ศูนย์"], [">", "เหนือศูนย์"]]);
+    s.id = "q-macd-" + tf;
+    s.onchange = () => {
+      condRows().filter(r => isMacdZero(r.read(), tf)).forEach(r => r.remove());
+      if (s.value) addCondition({ field: "macd", op: s.value, value: 0, tf });
+    };
+    $("quick-macd").append(el("label", { textContent: tf + " " }, [s]));
+  }
+  for (const [k, label] of [["", "ไม่ขีด"], ...QUICK_TFS.map(tf => [tf, tf])]) $("tl-tf").append(el("option", { value: k, textContent: label }));
+  for (const [k, label] of TL_KINDS) $("tl-kind").append(el("option", { value: k, textContent: label }));
+  const applyTl = () => {
+    condRows().filter(r => isBreak(r.read())).forEach(r => r.remove());
+    const tf = $("tl-tf").value, kind = $("tl-kind").value;
+    if (tf && kind !== "draw") addCondition({ field: kind === "sup" ? "support_break" : "resistance_break", op: "=", value: 1, tf });
+    $("tl-kind").disabled = !tf;
+  };
+  $("tl-tf").onchange = applyTl;
+  $("tl-kind").onchange = applyTl;
+  $("conditions").addEventListener("change", syncQuick);
+}
+
+function syncQuick() {
+  const conds = condRows().map(r => r.read());
+  for (const tf of QUICK_TFS) {
+    const c = conds.find(x => isMacdZero(x, tf));
+    $("q-macd-" + tf).value = c ? c.op : "";
+  }
+  const b = conds.find(isBreak);
+  if (b) {
+    $("tl-tf").value = b.tf || $("interval").value;
+    $("tl-kind").value = b.field === "support_break" ? "sup" : "res";
+  } else {
+    $("tl-kind").value = "draw";
+  }
+  $("tl-kind").disabled = !$("tl-tf").value;
 }
 
 function setIntervals() {
@@ -106,7 +153,7 @@ function setIntervals() {
 function currentScreen() {
   const out = { market: $("market").value, interval: $("interval").value, sort: $("sort").value,
            conditions: [...document.querySelectorAll(".cond")].map(r => r.read()) };
-  if ($("draw-tf").value) out.draw_tf = $("draw-tf").value;
+  if ($("tl-tf").value) out.draw_tf = $("tl-tf").value;
   return out;
 }
 
@@ -114,9 +161,10 @@ function loadScreen(p) {
   $("market").value = p.market; setIntervals();
   $("interval").value = p.interval;
   $("sort").value = p.sort || "turnover";
-  $("draw-tf").value = p.draw_tf || "";
   $("conditions").innerHTML = "";
   p.conditions.forEach(addCondition);
+  $("tl-tf").value = p.draw_tf || "";
+  syncQuick();
   $("name").value = p.id ? p.name : "";
   $("alert").checked = !!p.alert;
   $("delete").hidden = !p.id;
@@ -413,19 +461,20 @@ function showAlerts() {
 
 // ---------- start ----------
 for (const [k, m] of Object.entries(MARKETS)) $("market").append(el("option", { value: k, textContent: m.label }));
-for (const [k, label] of [["", "ตามเงื่อนไข"], ...TF_CHOICES.filter(([k]) => k && !k.includes("|"))]) $("draw-tf").append(el("option", { value: k, textContent: label }));
+buildQuick();
 for (const [k, label] of Object.entries(FIELDS)) $("sort").append(el("option", { value: k, textContent: label }));
 // A link like #p3 (preset) or #s<id> (saved screen) opens that screen.
 const start = pick(location.hash.slice(1)) ? location.hash.slice(1) : "p0";
 loadSaved(start);
 loadScreen(pick(start));
-$("market").onchange = setIntervals;
+$("market").onchange = () => { setIntervals(); syncQuick(); };
+$("interval").onchange = syncQuick;
 $("preset").onchange = () => {
   const v = $("preset").value, p = pick(v);
   history.replaceState(null, "", v ? "#" + v : location.pathname);
   if (p) { loadScreen(p); run(); } else $("delete").hidden = true;
 };
-$("add").onclick = () => addCondition();
+$("add").onclick = () => { addCondition(); syncQuick(); };
 $("run").onclick = run;
 $("save").onclick = saveScreen;
 $("delete").onclick = deleteScreen;
