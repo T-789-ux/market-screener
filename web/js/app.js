@@ -4,6 +4,7 @@ import * as stocks from "./stocks.js";
 import { PRESETS } from "./presets.js";
 import * as store from "./store.js";
 import { drawChart, tradingViewWidget } from "./chart.js";
+import { chartLines } from "./trendlines.js";
 
 const MARKETS = {
   crypto: { label: "คริปโต - Binance คู่ USDT (เรียลไทม์)", intervals: crypto.INTERVALS },
@@ -103,14 +104,17 @@ function setIntervals() {
 }
 
 function currentScreen() {
-  return { market: $("market").value, interval: $("interval").value, sort: $("sort").value,
+  const out = { market: $("market").value, interval: $("interval").value, sort: $("sort").value,
            conditions: [...document.querySelectorAll(".cond")].map(r => r.read()) };
+  if ($("draw-tf").value) out.draw_tf = $("draw-tf").value;
+  return out;
 }
 
 function loadScreen(p) {
   $("market").value = p.market; setIntervals();
   $("interval").value = p.interval;
   $("sort").value = p.sort || "turnover";
+  $("draw-tf").value = p.draw_tf || "";
   $("conditions").innerHTML = "";
   p.conditions.forEach(addCondition);
   $("name").value = p.id ? p.name : "";
@@ -197,7 +201,8 @@ async function run() {
 }
 
 // ---------- charts ----------
-const LINE_STYLE = { sup: { color: "#ef4444", title: "เทรนไลน์ขาขึ้น" }, res: { color: "#22c55e", title: "เส้นกด" } };
+const LINE_STYLE = { sup: { color: "#ef4444", title: "เทรนไลน์ขาขึ้น", broke: "หลุด" },
+                     res: { color: "#22c55e", title: "เส้นกด", broke: "ทะลุ" } };
 
 // Which trendlines ("sup", "res") the screen's conditions use on timeframe tf.
 function lineKindsFor(s, tf) {
@@ -222,7 +227,7 @@ async function showChart(hit, s, scroll = true) {
   const tfs = neededTimeframes(s.conditions, s.interval);
   const tlTf = s.conditions.filter(c => TRENDLINE_FIELDS.has(c.field)).flatMap(c => tfsOf(c, s.interval))
     .find(tf => { const r = hit.byTf[tf]; return r && (r.support_break || r.resistance_break); });
-  let current = tlTf || tfs[0];
+  let current = s.draw_tf || tlTf || tfs[0];
   const draw = async tf => {
     current = tf;
     [...tabs.children].forEach(b => b.classList.toggle("active", b.dataset.tf === tf));
@@ -244,12 +249,22 @@ async function showChart(hit, s, scroll = true) {
         if (!d) { tradingViewWidget(box, stocks.tradingViewSymbol(s.market, hit.symbol), tf); return; }
         ({ bars, sup, res } = d);
       }
-      // Draw a line only if the screen has a condition on that kind of line on this timeframe.
-      const want = lineKindsFor(s, tf);
       const lines = [];
-      if (sup && want.has("sup")) lines.push({ ...sup, ...LINE_STYLE.sup });
-      if (res && want.has("res")) lines.push({ ...res, ...LINE_STYLE.res });
-      const label = lines.length ? " · " + lines.map(l => (l.title === "เส้นกด" ? "ทะลุ" : "หลุด") + l.title).join(", ") : "";
+      if (tf === s.draw_tf) {
+        // The screen asks for trendlines on this timeframe: draw both kinds, broken or not.
+        const cl = chartLines(bars);
+        for (const k of ["sup", "res"]) {
+          if (!cl[k]) continue;
+          const st = LINE_STYLE[k];
+          lines.push({ ...cl[k], color: st.color, title: cl[k].broken ? st.broke + st.title : st.title });
+        }
+      } else {
+        // Otherwise draw a line only if the screen has a condition on that kind of line on this timeframe.
+        const want = lineKindsFor(s, tf);
+        if (sup && want.has("sup")) lines.push({ ...sup, ...LINE_STYLE.sup, title: LINE_STYLE.sup.broke + LINE_STYLE.sup.title });
+        if (res && want.has("res")) lines.push({ ...res, ...LINE_STYLE.res, title: LINE_STYLE.res.broke + LINE_STYLE.res.title });
+      }
+      const label = lines.length ? " · " + lines.map(l => l.title).join(", ") : (tf === s.draw_tf ? " · ยังไม่พบเทรนไลน์ที่ชัดเจน" : "");
       let markers = [], xdNote = "";
       if (s.market === "th") {
         const dv = await stocks.dividends();
@@ -398,6 +413,7 @@ function showAlerts() {
 
 // ---------- start ----------
 for (const [k, m] of Object.entries(MARKETS)) $("market").append(el("option", { value: k, textContent: m.label }));
+for (const [k, label] of [["", "ตามเงื่อนไข"], ...TF_CHOICES.filter(([k]) => k && !k.includes("|"))]) $("draw-tf").append(el("option", { value: k, textContent: label }));
 for (const [k, label] of Object.entries(FIELDS)) $("sort").append(el("option", { value: k, textContent: label }));
 // A link like #p3 (preset) or #s<id> (saved screen) opens that screen.
 const start = pick(location.hash.slice(1)) ? location.hash.slice(1) : "p0";
