@@ -1,6 +1,5 @@
 // Binance spot USDT pairs, straight from the browser (public market-data API, no key).
-import { ema, macd, rsi, volumeRatio } from "./indicators.js";
-import { trendlineFields } from "./trendlines.js";
+import { rowsFromCandles } from "./bars.js";
 
 const BASE = "https://data-api.binance.vision/api/v3";
 export const INTERVALS = ["15m", "1h", "4h", "1d", "1w"];
@@ -29,25 +28,6 @@ export function closedBars(kl) {
   return kl.filter(k => k[6] < now).map(k => ({ t: Math.floor(k[0] / 1000), o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
 }
 
-function klineRow(row, kl) {
-  const bars = closedBars(kl); // indicators use closed bars only
-  const highs = bars.map(b => b.h), lows = bars.map(b => b.l), closes = bars.map(b => b.c), vols = bars.map(b => b.v);
-  if (closes.length < 35) return row;
-  const [m, s, h] = macd(closes);
-  const n = closes.length - 1, last = closes[n];
-  let cross = null;
-  if (![m[n], s[n], m[n - 1], s[n - 1]].includes(null)) {
-    const above = m[n] > s[n], was = m[n - 1] > s[n - 1];
-    cross = above ? (was ? 1 : 2) : (was ? -2 : -1);
-  }
-  return {
-    ...row, close: last, rsi14: rsi(closes)[n], macd: m[n], macd_signal: s[n], macd_hist: h[n],
-    macd_pct: m[n] !== null ? m[n] / last * 100 : null, macd_cross: cross,
-    ema50: ema(closes, 50)[n], ema200: ema(closes, 200)[n], volume_ratio: volumeRatio(vols),
-    ...trendlineFields(highs, lows, closes, vols, bars.map(b => b.t)),
-  };
-}
-
 // Live 24h ticker rows for every USDT pair that passes `prefilter`.
 export async function tickers(prefilter) {
   const all = await get("ticker/24hr", 15_000);
@@ -64,20 +44,7 @@ export async function tickers(prefilter) {
 }
 
 // Indicator rows on one timeframe for the given ticker rows. Returns {symbol: row}.
-export async function tfRows(baseRows, interval, onProgress = () => {}) {
-  const out = {};
-  let i = 0, done = 0;
-  async function worker() {
-    while (i < baseRows.length) {
-      const row = baseRows[i++];
-      try {
-        out[row.symbol] = klineRow(row, await candles(row._pair, interval));
-      } catch { /* skip pairs that fail */ }
-      onProgress(++done, baseRows.length);
-    }
-  }
-  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  return out;
-}
+export const tfRows = (baseRows, interval, onProgress) =>
+  rowsFromCandles(baseRows, async row => closedBars(await candles(row._pair, interval)), CONCURRENCY, onProgress);
 
 export const candles = (pair, interval) => get(`klines?symbol=${pair}&interval=${interval}&limit=${KLINES}`);
