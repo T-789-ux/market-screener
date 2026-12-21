@@ -42,6 +42,9 @@ Tick it per timeframe in the quick choices; the "MACD 4H และ 1D ใต้�
 last 120 bars) and passes when RSI closes above it within the last 3 bars. It is worked out from candles, so it
 covers crypto and Thai stocks. Every chart now has an RSI pane with that line (solid once broken, dashed before).
 
+The "RSI 14" quick row sets an RSI level per timeframe: "ต่ำกว่า" (default 30) or "สูงกว่า" (default 70), and the
+number can be changed. It writes an ordinary `rsi14 < 30` condition with that timeframe into the list.
+
 ## Charts
 
 Click a result to see its chart: candles, EMA 50 (orange), EMA 200 (purple), the trendline that broke

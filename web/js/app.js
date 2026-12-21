@@ -106,6 +106,9 @@ const TL_KINDS = [["draw", "ขีดเส้นอย่างเดียว 
 const condRows = () => [...document.querySelectorAll(".cond")];
 const isMacdZero = (c, tf) => c.field === "macd" && c.value === 0 && (c.op === "<" || c.op === ">") && (c.tf || $("interval").value) === tf;
 const isAlign = (c, tf) => c.field === "macd_align" && c.op === "=" && c.value === 1 && (c.tf || $("interval").value) === tf;
+// RSI level per timeframe: "rsi14 < 30" or "rsi14 > 70", the number can be changed.
+const isRsiLevel = (c, tf) => c.field === "rsi14" && typeof c.value === "number" && (c.op === "<" || c.op === ">") && (c.tf || $("interval").value) === tf;
+const RSI_DEFAULT = { "<": 30, ">": 70 };
 const isRsiBreak = (c, tf) => c.field === "rsi_res_break" && c.op === "=" && c.value === 1 && (c.tf || $("interval").value) === tf;
 const isBreak = c => (c.field === "support_break" || c.field === "resistance_break") && c.op === "=" && c.value === 1 && !(c.tf || "").includes("|");
 
@@ -126,6 +129,19 @@ function buildQuick() {
       if (b.checked) addCondition({ field: "macd_align", op: "=", value: 1, tf });
     };
     $("quick-align").insertBefore(el("label", {}, [b, " " + tf]), $("quick-align").querySelector(".muted"));
+  }
+  for (const tf of QUICK_TFS) {
+    const op = select([["", "ไม่สนใจ"], ["<", "ต่ำกว่า"], [">", "สูงกว่า"]]);
+    op.id = "q-rsil-op-" + tf;
+    const num = el("input", { type: "number", id: "q-rsil-v-" + tf, min: 0, max: 100, step: "any", hidden: true });
+    const apply = () => {
+      condRows().filter(r => isRsiLevel(r.read(), tf)).forEach(r => r.remove());
+      num.hidden = !op.value;
+      if (op.value) addCondition({ field: "rsi14", op: op.value, value: Number(num.value), tf });
+    };
+    op.onchange = () => { if (op.value) num.value = RSI_DEFAULT[op.value]; apply(); };
+    num.onchange = apply;
+    $("quick-rsi-level").append(el("label", { textContent: tf + " " }, [op, num]));
   }
   for (const tf of QUICK_TFS) {
     const b = el("input", { type: "checkbox", id: "q-rsi-" + tf });
@@ -155,6 +171,10 @@ function syncQuick() {
     $("q-macd-" + tf).value = c ? c.op : "";
     $("q-align-" + tf).checked = conds.some(x => isAlign(x, tf));
     $("q-rsi-" + tf).checked = conds.some(x => isRsiBreak(x, tf));
+    const rl = conds.find(x => isRsiLevel(x, tf));
+    $("q-rsil-op-" + tf).value = rl ? rl.op : "";
+    $("q-rsil-v-" + tf).hidden = !rl;
+    if (rl) $("q-rsil-v-" + tf).value = rl.value;
   }
   const b = conds.find(isBreak);
   if (b) {
