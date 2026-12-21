@@ -106,6 +106,7 @@ const TL_KINDS = [["draw", "ขีดเส้นอย่างเดียว 
 const condRows = () => [...document.querySelectorAll(".cond")];
 const isMacdZero = (c, tf) => c.field === "macd" && c.value === 0 && (c.op === "<" || c.op === ">") && (c.tf || $("interval").value) === tf;
 const isAlign = (c, tf) => c.field === "macd_align" && c.op === "=" && c.value === 1 && (c.tf || $("interval").value) === tf;
+const isRsiBreak = (c, tf) => c.field === "rsi_res_break" && c.op === "=" && c.value === 1 && (c.tf || $("interval").value) === tf;
 const isBreak = c => (c.field === "support_break" || c.field === "resistance_break") && c.op === "=" && c.value === 1 && !(c.tf || "").includes("|");
 
 function buildQuick() {
@@ -126,6 +127,14 @@ function buildQuick() {
     };
     $("quick-align").insertBefore(el("label", {}, [b, " " + tf]), $("quick-align").querySelector(".muted"));
   }
+  for (const tf of QUICK_TFS) {
+    const b = el("input", { type: "checkbox", id: "q-rsi-" + tf });
+    b.onchange = () => {
+      condRows().filter(r => isRsiBreak(r.read(), tf)).forEach(r => r.remove());
+      if (b.checked) addCondition({ field: "rsi_res_break", op: "=", value: 1, tf });
+    };
+    $("quick-rsi").insertBefore(el("label", {}, [b, " " + tf]), $("quick-rsi").querySelector(".muted"));
+  }
   for (const [k, label] of [["", "ไม่ขีด"], ...QUICK_TFS.map(tf => [tf, tf])]) $("tl-tf").append(el("option", { value: k, textContent: label }));
   for (const [k, label] of TL_KINDS) $("tl-kind").append(el("option", { value: k, textContent: label }));
   const applyTl = () => {
@@ -145,6 +154,7 @@ function syncQuick() {
     const c = conds.find(x => isMacdZero(x, tf));
     $("q-macd-" + tf).value = c ? c.op : "";
     $("q-align-" + tf).checked = conds.some(x => isAlign(x, tf));
+    $("q-rsi-" + tf).checked = conds.some(x => isRsiBreak(x, tf));
   }
   const b = conds.find(isBreak);
   if (b) {
@@ -288,7 +298,9 @@ async function showChart(hit, s, scroll = true) {
   const tfs = neededTimeframes(s.conditions, s.interval);
   const tlTf = s.conditions.filter(c => TRENDLINE_FIELDS.has(c.field)).flatMap(c => tfsOf(c, s.interval))
     .find(tf => { const r = hit.byTf[tf]; return r && (r.support_break || r.resistance_break); });
-  let current = s.draw_tf || tlTf || tfs[0];
+  const rsiTf = s.conditions.filter(c => c.field === "rsi_res_break").flatMap(c => tfsOf(c, s.interval))
+    .find(tf => hit.byTf[tf] && hit.byTf[tf].rsi_res_break);
+  let current = s.draw_tf || tlTf || rsiTf || tfs[0];
   const draw = async tf => {
     current = tf;
     [...tabs.children].forEach(b => b.classList.toggle("active", b.dataset.tf === tf));

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { ema, macd, macdAlign, rsi, volumeRatio } from "../../web/js/indicators.js";
-import { findBreak } from "../../web/js/trendlines.js";
+import { findBreak, rsiTrendFields } from "../../web/js/trendlines.js";
 import { matches } from "../../web/js/conditions.js";
 
 test("ema seeds with the simple average", () => {
@@ -118,4 +118,20 @@ test("barRow works out indicators and trendlines from candles", () => {
   for (const f of ["rsi14", "macd", "macd_signal", "ema50", "ema200", "volume_ratio"]) assert.equal(typeof r[f], "number", f);
   assert.ok([0, 1].includes(r.support_break) && [0, 1].includes(r.resistance_break));
   assert.deepEqual(barRow({ symbol: "X" }, bars.slice(0, 10)), { symbol: "X" }); // too few bars
+});
+
+test("RSI downtrend line break", () => {
+  // Three falling RSI peaks on one line (70, 65, 60), dips to 40 in between, then RSI jumps above the line.
+  const r = [null, null];
+  for (let i = 0; i < 60; i++) {
+    const peak = i % 15 === 7 && i < 50;
+    r.push(peak ? 70 - (i - 7) / 3 : 40 + (i % 15 === 6 || i % 15 === 8 ? 5 : 0));
+  }
+  r.push(45, 50, 70);
+  const f = rsiTrendFields(r, r.map((_, i) => i));
+  assert.equal(f.rsi_res_break, 1);
+  assert.ok(f.rsi_res_touches >= 3);
+  assert.equal(f._rsi_line.broken, true);
+  const flat = rsiTrendFields(r.slice(0, -3), r.slice(0, -3).map((_, i) => i));
+  assert.equal(flat.rsi_res_break, 0);
 });

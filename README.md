@@ -38,6 +38,10 @@ or "1d หรือ 1w", which passes if the condition holds on either one. For 
 it does of zero: below zero it must also be below the signal line, above zero it must also be above it.
 Tick it per timeframe in the quick choices; the "MACD 4H และ 1D ใต้ศูนย์" presets use it on 4h and 1d.
 
+"RSI ทะลุเส้นกด" (`rsi_res_break = 1`) draws a downtrend line over RSI 14 swing highs (at least 3 touches,
+last 120 bars) and passes when RSI closes above it within the last 3 bars. It is worked out from candles, so it
+covers crypto and Thai stocks. Every chart now has an RSI pane with that line (solid once broken, dashed before).
+
 ## Charts
 
 Click a result to see its chart: candles, EMA 50 (orange), EMA 200 (purple), the trendline that broke

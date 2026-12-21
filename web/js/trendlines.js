@@ -117,3 +117,23 @@ export function chartLines(bars) {
   }
   return out;
 }
+
+// Downtrend line (เส้นกด) on RSI 14: a falling line over at least 3 RSI swing highs, broken when RSI
+// closes above it within the last 3 bars. RSI moves in points, not percent, so the touch tolerance is wider.
+const RSI_TL = { lookback: 120, minTouches: 3, tol: 0.02 };
+
+// rsiVals: RSI per bar (leading nulls allowed). Returns screen fields plus _rsi_line for the chart:
+// the line RSI just broke, otherwise the falling line RSI is still under.
+export function rsiTrendFields(rsiVals, times) {
+  const first = rsiVals.findIndex(v => v != null);
+  const r = first < 0 ? [] : rsiVals.slice(first);
+  const brk = findBreak(r, r, r, null, "resistance", RSI_TL);
+  const tl = brk || findActive(r, r, r, "resistance", RSI_TL);
+  const t = times ? times.slice(first) : null;
+  return {
+    rsi_res_break: brk ? 1 : 0,
+    rsi_res_touches: brk ? brk.touches : null,
+    rsi_res_bars_since: brk ? brk.bars_since_break : null,
+    _rsi_line: tl && t ? { t0: t[tl.start_idx], v0: tl.start_val, t1: t[t.length - 1], v1: tl.line_now, broken: !!brk } : null,
+  };
+}

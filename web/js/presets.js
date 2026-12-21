@@ -47,6 +47,10 @@ export const PRESETS = [
       { field: "ema50", op: ">", value: "ema200", tf: "1d" },
       { field: "turnover", op: ">=", value: 2e7 },
     ] },
+  { name: "คริปโต: RSI 1D ทะลุเส้นกด", market: "crypto", interval: "1d", sort: "turnover",
+    conditions: [{ field: "rsi_res_break", op: "=", value: 1, tf: "1d" }, { field: "turnover", op: ">=", value: 1e6 }] },
+  { name: "หุ้นไทย: RSI 1D ทะลุเส้นกด", market: "th", interval: "1d", sort: "turnover",
+    conditions: [{ field: "rsi_res_break", op: "=", value: 1, tf: "1d" }, { field: "turnover", op: ">=", value: 2e7 }] },
   { name: "หุ้นไทย: ปันผลสูงและจ่ายสม่ำเสมอ", market: "th", interval: "1d", sort: "div_avg_yield_5y",
     conditions: [
       { field: "div_avg_yield_5y", op: ">=", value: 5 },
