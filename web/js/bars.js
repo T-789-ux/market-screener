@@ -1,6 +1,6 @@
 // Indicator and trendline fields from closed candles. Crypto and Thai stocks both screen through this.
 import { ema, macd, macdAlign, rsi, volumeRatio } from "./indicators.js";
-import { trendlineFields } from "./trendlines.js";
+import { rsiTrendFields, trendlineFields } from "./trendlines.js";
 
 // bars: [{t, o, h, l, c, v}], oldest first, closed bars only.
 export function barRow(row, bars) {
@@ -13,11 +13,13 @@ export function barRow(row, bars) {
     const above = m[n] > s[n], was = m[n - 1] > s[n - 1];
     cross = above ? (was ? 1 : 2) : (was ? -2 : -1);
   }
+  const r = rsi(closes), times = bars.map(b => b.t);
   return {
-    ...row, close: last, rsi14: rsi(closes)[n], macd: m[n], macd_signal: s[n], macd_hist: h[n],
+    ...row, close: last, rsi14: r[n], macd: m[n], macd_signal: s[n], macd_hist: h[n],
     macd_pct: m[n] !== null ? m[n] / last * 100 : null, macd_cross: cross, macd_align: macdAlign(m[n], s[n]),
     ema50: ema(closes, 50)[n], ema200: ema(closes, 200)[n], volume_ratio: volumeRatio(vols),
-    ...trendlineFields(highs, lows, closes, vols, bars.map(b => b.t)),
+    ...trendlineFields(highs, lows, closes, vols, times),
+    ...rsiTrendFields(r, times),
   };
 }
 

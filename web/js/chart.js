@@ -1,6 +1,7 @@
-// Price chart (candles, EMA 50/200, trendlines) with a MACD pane underneath.
+// Price chart (candles, EMA 50/200, trendlines) with MACD and RSI panes underneath.
 import { createChart, CrosshairMode, LineStyle } from "../vendor/lightweight-charts.mjs";
-import { ema, macd } from "./indicators.js";
+import { ema, macd, rsi } from "./indicators.js";
+import { rsiTrendFields } from "./trendlines.js";
 
 const THEME = {
   layout: { background: { color: "#181b22" }, textColor: "#c9ceda" },
@@ -18,11 +19,12 @@ export function drawChart(container, bars, lines = [], title = "", markers = [])
   const head = document.createElement("div");
   head.className = "chart-title";
   head.textContent = title;
-  const top = document.createElement("div"), bottom = document.createElement("div");
-  container.append(head, top, bottom);
+  const top = document.createElement("div"), bottom = document.createElement("div"), third = document.createElement("div");
+  container.append(head, top, bottom, third);
   const width = container.clientWidth || 800;
   const price = createChart(top, { ...THEME, width, height: 360 });
   const pane = createChart(bottom, { ...THEME, width, height: 150 });
+  const rpane = createChart(third, { ...THEME, width, height: 140 });
 
   const candles = price.addCandlestickSeries({ upColor: "#22c55e", downColor: "#ef4444", borderVisible: false,
                                                wickUpColor: "#22c55e", wickDownColor: "#ef4444" });
@@ -64,24 +66,41 @@ export function drawChart(container, bars, lines = [], title = "", markers = [])
   sl.setData(bars.map((b, i) => ({ time: b.t, value: sg[i] })).map(p => (p.value == null ? { time: p.time } : p)));
   ml.createPriceLine({ price: 0, color: "#8a90a0", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false });
 
-  // Keep both panes scrolled together.
+  // RSI 14 with 70/30 guides and its downtrend line (เส้นกด): solid once RSI has broken above it.
+  const rv = rsi(closes);
+  const rl = rpane.addLineSeries({ color: "#e879f9", lineWidth: 1, priceLineVisible: false, title: "RSI 14" });
+  rl.setData(bars.map((b, i) => ({ time: b.t, value: rv[i] })).map(p => (p.value == null ? { time: p.time } : p)));
+  for (const lv of [70, 30]) rl.createPriceLine({ price: lv, color: "#8a90a0", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false });
+  const rt = rsiTrendFields(rv, bars.map(b => b.t))._rsi_line;
+  if (rt) {
+    const s = rpane.addLineSeries({ color: "#22c55e", lineWidth: 2, lineStyle: rt.broken ? LineStyle.Solid : LineStyle.Dashed,
+                                    priceLineVisible: false, lastValueVisible: false, title: rt.broken ? "RSI ทะลุเส้นกด" : "RSI เส้นกด" });
+    s.setData([{ time: rt.t0, value: rt.v0 }, { time: rt.t1, value: rt.v1 }]);
+  }
+
+  // Keep all panes scrolled together.
   const n = bars.length;
   // Show the last ~150 bars, or back to the latest XD marker if that is earlier.
   let from = n - 150;
   if (ms.length) from = Math.min(from, bars.findIndex(b => b.t === ms[ms.length - 1].time) - 10);
-  price.timeScale().setVisibleLogicalRange({ from: Math.max(0, from), to: n + 3 });
   let syncing = false;
-  const sync = (from, to) => r => { if (r && !syncing) { syncing = true; to.timeScale().setVisibleLogicalRange(r); syncing = false; } };
-  price.timeScale().subscribeVisibleLogicalRangeChange(sync(price, pane));
-  pane.timeScale().subscribeVisibleLogicalRangeChange(sync(pane, price));
-  pane.timeScale().setVisibleLogicalRange(price.timeScale().getVisibleLogicalRange());
+  const charts = [price, pane, rpane];
+  for (const c of charts) {
+    c.timeScale().subscribeVisibleLogicalRangeChange(r => {
+      if (!r || syncing) return;
+      syncing = true;
+      for (const o of charts) if (o !== c) o.timeScale().setVisibleLogicalRange(r);
+      syncing = false;
+    });
+  }
+  price.timeScale().setVisibleLogicalRange({ from: Math.max(0, from), to: n + 3 });
 }
 
 // Fallback when we have no candles for a stock: TradingView's free embedded chart, with MACD.
 export function tradingViewWidget(container, tvSymbol, interval) {
   const iv = { "15m": "15", "1h": "60", "4h": "240", "1d": "D", "1w": "W" }[interval] || "D";
   const params = new URLSearchParams({ symbol: tvSymbol, interval: iv, theme: "dark", locale: "th_TH",
-                                       studies: "MACD@tv-basicstudies", hide_side_toolbar: "1" });
+                                       studies: "MACD@tv-basicstudies\u001fRSI@tv-basicstudies", hide_side_toolbar: "1" });
   container.innerHTML = `<p class="muted">ยังไม่มีข้อมูลแท่งเทียนของตัวนี้ในไทม์เฟรมนี้ จึงแสดงกราฟจาก TradingView แทน (ไม่มีเส้นเทรนไลน์)</p>`;
   const f = document.createElement("iframe");
   f.src = `https://s.tradingview.com/widgetembed/?${params}`;
