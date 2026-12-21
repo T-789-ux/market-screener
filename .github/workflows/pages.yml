@@ -41,6 +41,8 @@ jobs:
       - name: Build Thai dividend history
         run: python scripts/build_dividends.py
         continue-on-error: true
+      - name: Stamp version (stops phones mixing old and new files)
+        run: python scripts/stamp_version.py web "${GITHUB_SHA::7}" "เวอร์ชัน ${GITHUB_SHA::7} · $(TZ=Asia/Bangkok date '+%d/%m %H:%M')"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

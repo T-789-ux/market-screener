@@ -1,7 +1,7 @@
 :root { --bg:#0f1115; --panel:#181b22; --text:#e6e8ee; --muted:#8a90a0; --accent:#3b82f6; --line:#2a2f3a; }
 * { box-sizing: border-box; }
 body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); }
-header { padding:16px 24px; border-bottom:1px solid var(--line); }
+header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; flex-wrap:wrap; }
 h1 { margin:0; font-size:20px; }
 h2 { font-size:15px; color:var(--muted); margin:16px 0 8px; }
 main { max-width:1100px; margin:0 auto; padding:16px; display:grid; gap:16px; }
@@ -48,3 +48,5 @@ td.xd-days { text-align: left; white-space: normal; }
 .quick b { min-width:120px; font-size:14px; }
 .quick label select { margin-left:4px; }
 .quick label input[type=number] { width:56px; margin-left:4px; }
+
+#version { color: var(--muted); font-size: 12px; margin-left: 12px; }
