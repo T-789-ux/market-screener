@@ -3,6 +3,7 @@
 // (data/candles/th-*.json, refreshed by a GitHub Action every 30 minutes on weekdays).
 // US stocks use TradingView's indicator values, plus trendline files from the same job.
 import { rowsFromCandles } from "./bars.js";
+import { macdAlign } from "./indicators.js";
 
 const TV = "https://scanner.tradingview.com/{region}/scan";
 export const MARKETS = {
@@ -50,6 +51,7 @@ async function tvRows(market, interval) {
       turnover: d["Value.Traded"], close, rsi14: g("RSI"), macd, macd_signal: sig,
       macd_hist: macd != null && sig != null ? macd - sig : null,
       macd_pct: macd != null && close ? macd / close * 100 : null, macd_cross: cross,
+      macd_align: macdAlign(macd, sig),
       ema50: g("EMA50"), ema200: g("EMA200"),
       volume_ratio: interval === "1d" ? d.relative_volume_10d_calc : null,
       div_yield: d.dividends_yield_current, div_dps: d.dps_common_stock_prim_issue_fy,

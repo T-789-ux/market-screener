@@ -1,22 +1,28 @@
 // tf on a condition: "" = the screen's timeframe, "1h" = that timeframe, "1d|1w" = either one.
 export const PRESETS = [
   // draw_tf: the chart opens on this timeframe and always shows the latest support and resistance lines.
-  { name: "คริปโต: MACD 4H และ 1D ใต้ศูนย์ + เทรนไลน์ 1H", market: "crypto", interval: "4h", sort: "turnover", draw_tf: "1h",
+  { name: "คริปโต: MACD 4H และ 1D ใต้ศูนย์และใต้ Signal + เทรนไลน์ 1H", market: "crypto", interval: "4h", sort: "turnover", draw_tf: "1h",
     conditions: [
       { field: "macd", op: "<", value: 0, tf: "4h" },
       { field: "macd", op: "<", value: 0, tf: "1d" },
+      { field: "macd_align", op: "=", value: 1, tf: "4h" },
+      { field: "macd_align", op: "=", value: 1, tf: "1d" },
       { field: "turnover", op: ">=", value: 1e6 },
     ] },
-  { name: "หุ้นอเมริกา: MACD 4H และ 1D ใต้ศูนย์ + เทรนไลน์ 1H", market: "us", interval: "4h", sort: "turnover", draw_tf: "1h",
+  { name: "หุ้นอเมริกา: MACD 4H และ 1D ใต้ศูนย์และใต้ Signal + เทรนไลน์ 1H", market: "us", interval: "4h", sort: "turnover", draw_tf: "1h",
     conditions: [
       { field: "macd", op: "<", value: 0, tf: "4h" },
       { field: "macd", op: "<", value: 0, tf: "1d" },
+      { field: "macd_align", op: "=", value: 1, tf: "4h" },
+      { field: "macd_align", op: "=", value: 1, tf: "1d" },
       { field: "turnover", op: ">=", value: 2e7 },
     ] },
-  { name: "หุ้นไทย: MACD 4H และ 1D ใต้ศูนย์ + เทรนไลน์ 1H", market: "th", interval: "4h", sort: "turnover", draw_tf: "1h",
+  { name: "หุ้นไทย: MACD 4H และ 1D ใต้ศูนย์และใต้ Signal + เทรนไลน์ 1H", market: "th", interval: "4h", sort: "turnover", draw_tf: "1h",
     conditions: [
       { field: "macd", op: "<", value: 0, tf: "4h" },
       { field: "macd", op: "<", value: 0, tf: "1d" },
+      { field: "macd_align", op: "=", value: 1, tf: "4h" },
+      { field: "macd_align", op: "=", value: 1, tf: "1d" },
       { field: "turnover", op: ">=", value: 2e7 },
     ] },
   { name: "คริปโต: MACD 1D ใต้ศูนย์ + เพิ่งหลุดเทรนไลน์ขาขึ้น 1H", market: "crypto", interval: "1d", sort: "turnover",

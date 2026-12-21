@@ -10,6 +10,7 @@ export const FIELDS = {
   macd_hist: "MACD Histogram",
   macd_pct: "MACD เทียบราคา (%)",
   macd_cross: "MACD เทียบ Signal (2 เพิ่งตัดขึ้น, 1 เหนือ, -1 ใต้, -2 เพิ่งตัดลง)",
+  macd_align: "MACD ตามทิศ Signal (1 = ใต้ศูนย์และใต้ Signal หรือเหนือศูนย์และเหนือ Signal)",
   ema50: "EMA 50",
   ema200: "EMA 200",
   support_break: "หลุดเทรนไลน์ขาขึ้น (1 = ใช่)",
