@@ -105,6 +105,7 @@ const QUICK_TFS = ["15m", "1h", "4h", "1d", "1w"];
 const TL_KINDS = [["draw", "ขีดเส้นอย่างเดียว (ไม่กรอง)"], ["sup", "หลุดเทรนไลน์ขาขึ้น"], ["res", "ทะลุเส้นกด"]];
 const condRows = () => [...document.querySelectorAll(".cond")];
 const isMacdZero = (c, tf) => c.field === "macd" && c.value === 0 && (c.op === "<" || c.op === ">") && (c.tf || $("interval").value) === tf;
+const isAlign = (c, tf) => c.field === "macd_align" && c.op === "=" && c.value === 1 && (c.tf || $("interval").value) === tf;
 const isBreak = c => (c.field === "support_break" || c.field === "resistance_break") && c.op === "=" && c.value === 1 && !(c.tf || "").includes("|");
 
 function buildQuick() {
@@ -116,6 +117,14 @@ function buildQuick() {
       if (s.value) addCondition({ field: "macd", op: s.value, value: 0, tf });
     };
     $("quick-macd").append(el("label", { textContent: tf + " " }, [s]));
+  }
+  for (const tf of QUICK_TFS) {
+    const b = el("input", { type: "checkbox", id: "q-align-" + tf });
+    b.onchange = () => {
+      condRows().filter(r => isAlign(r.read(), tf)).forEach(r => r.remove());
+      if (b.checked) addCondition({ field: "macd_align", op: "=", value: 1, tf });
+    };
+    $("quick-align").insertBefore(el("label", {}, [b, " " + tf]), $("quick-align").querySelector(".muted"));
   }
   for (const [k, label] of [["", "ไม่ขีด"], ...QUICK_TFS.map(tf => [tf, tf])]) $("tl-tf").append(el("option", { value: k, textContent: label }));
   for (const [k, label] of TL_KINDS) $("tl-kind").append(el("option", { value: k, textContent: label }));
@@ -135,6 +144,7 @@ function syncQuick() {
   for (const tf of QUICK_TFS) {
     const c = conds.find(x => isMacdZero(x, tf));
     $("q-macd-" + tf).value = c ? c.op : "";
+    $("q-align-" + tf).checked = conds.some(x => isAlign(x, tf));
   }
   const b = conds.find(isBreak);
   if (b) {

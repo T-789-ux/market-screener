@@ -34,6 +34,10 @@ Each condition has its own timeframe box: the screen's main timeframe, one timef
 or "1d หรือ 1w", which passes if the condition holds on either one. For example, the first preset is
 "MACD < 0 on 1d" and "broke an uptrend line on 1h".
 
+"MACD เทียบ Signal" (`macd_align = 1`) passes when the MACD line sits on the same side of its signal line as
+it does of zero: below zero it must also be below the signal line, above zero it must also be above it.
+Tick it per timeframe in the quick choices; the "MACD 4H และ 1D ใต้ศูนย์" presets use it on 4h and 1d.
+
 ## Charts
 
 Click a result to see its chart: candles, EMA 50 (orange), EMA 200 (purple), the trendline that broke

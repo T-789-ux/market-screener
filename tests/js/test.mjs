@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { ema, macd, rsi, volumeRatio } from "../../web/js/indicators.js";
+import { ema, macd, macdAlign, rsi, volumeRatio } from "../../web/js/indicators.js";
 import { findBreak } from "../../web/js/trendlines.js";
 import { matches } from "../../web/js/conditions.js";
 
@@ -18,6 +18,14 @@ test("rsi of a rising series is 100", () => {
 test("macd of a rising series is positive", () => {
   const [line, sig] = macd(Array.from({ length: 60 }, (_, i) => i + 1));
   assert.ok(line.at(-1) > 0 && sig.at(-1) !== null);
+});
+
+test("macd lines agree with the zero line", () => {
+  assert.equal(macdAlign(-2, -1), 1);   // below zero and below signal
+  assert.equal(macdAlign(-1, -2), 0);   // below zero but above signal
+  assert.equal(macdAlign(2, 1), 1);     // above zero and above signal
+  assert.equal(macdAlign(1, 2), 0);     // above zero but below signal
+  assert.equal(macdAlign(null, 1), null);
 });
 
 test("volume ratio", () => {

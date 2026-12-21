@@ -23,6 +23,13 @@ export function macd(values, fast = 12, slow = 26, signal = 9) {
   return [line, sig, hist];
 }
 
+// 1 when MACD and its signal line point the same way as the zero line: below zero the MACD line is also
+// below the signal line, above zero it is also above the signal line. 0 otherwise, null without data.
+export function macdAlign(m, s) {
+  if (m == null || s == null) return null;
+  return (m < 0 && m < s) || (m > 0 && m > s) ? 1 : 0;
+}
+
 export function rsi(values, period = 14) {
   const out = new Array(values.length).fill(null);
   if (values.length <= period) return out;
