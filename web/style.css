@@ -47,3 +47,4 @@ td.xd-days { text-align: left; white-space: normal; }
 .xd-tag { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; margin: 2px 4px 2px 0; font-size: 12px; background: #0f1115; }
 .quick b { min-width:120px; font-size:14px; }
 .quick label select { margin-left:4px; }
+.quick label input[type=number] { width:56px; margin-left:4px; }
