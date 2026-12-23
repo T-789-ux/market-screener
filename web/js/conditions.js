@@ -18,6 +18,8 @@ export const FIELDS = {
   ema200: "EMA 200",
   support_break: "หลุดเทรนไลน์ขาขึ้น (1 = ใช่)",
   resistance_break: "ทะลุเส้นกด (1 = ใช่)",
+  swing_high_pct: "สวิงไฮล่าสุดเทียบก่อนหน้า (%) [คริปโต/หุ้นไทย]",
+  swing_low_pct: "สวิงโลล่าสุดเทียบก่อนหน้า (%) [คริปโต/หุ้นไทย]",
   div_yield: "ปันผล: อัตราผลตอบแทนปัจจุบัน (%)",
   div_avg_yield_5y: "ปันผล: อัตราผลตอบแทนเฉลี่ย 5 ปี (%) [หุ้นไทย]",
   div_dps: "ปันผล: ต่อหุ้น ปีงบล่าสุด",
@@ -37,6 +39,7 @@ for (const [k, l] of [["sup", "เทรนไลน์ขาขึ้น"], ["r
 }
 
 export const TRENDLINE_FIELDS = new Set(Object.keys(FIELDS).filter(f => /^(sup_|res_|support_break|resistance_break)/.test(f)));
+export const SWING_FIELDS = new Set(["swing_high_pct", "swing_low_pct"]);
 export const QUICK_FIELDS = new Set(["price", "change_pct", "turnover"]);
 
 const OPS = { ">": (a, b) => a > b, ">=": (a, b) => a >= b, "<": (a, b) => a < b, "<=": (a, b) => a <= b, "=": (a, b) => a === b };

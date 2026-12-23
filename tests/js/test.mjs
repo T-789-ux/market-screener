@@ -135,3 +135,40 @@ test("RSI downtrend line break", () => {
   const flat = rsiTrendFields(r.slice(0, -3), r.slice(0, -3).map((_, i) => i));
   assert.equal(flat.rsi_res_break, 0);
 });
+
+import { findSwings, swingFields } from "../../web/js/swings.js";
+
+// Straight price legs through the given turning points, 5 bars per leg.
+function legs(points) {
+  const out = [points[0]];
+  for (let p = 1; p < points.length; p++) for (let i = 1; i <= 5; i++) out.push(points[p - 1] + (points[p] - points[p - 1]) * i / 5);
+  return { highs: out.map(v => v + 1), lows: out.map(v => v - 1), times: out.map((_, i) => i) };
+}
+
+test("latest swing against the previous one", () => {
+  const up = legs([100, 120, 110, 130, 115, 125]);   // higher high, higher low
+  const f = swingFields(up.highs, up.lows, up.times);
+  assert.ok(Math.abs(f.swing_high_pct - (131 - 121) / 121 * 100) < 1e-9);
+  assert.ok(Math.abs(f.swing_low_pct - (114 - 109) / 109 * 100) < 1e-9);
+  assert.deepEqual(f._swing_high, { t0: 5, v0: 121, t1: 15, v1: 131 });
+  const down = legs([130, 110, 120, 100, 115, 105]); // lower high, lower low
+  const g = swingFields(down.highs, down.lows, down.times);
+  assert.ok(g.swing_high_pct < 0 && g.swing_low_pct < 0);
+  const one = legs([100, 120, 110]);                 // only one swing high, the last low is not confirmed
+  assert.equal(swingFields(one.highs, one.lows, one.times).swing_high_pct, null);
+  assert.equal(swingFields(one.highs, one.lows, one.times).swing_low_pct, null);
+});
+
+test("a swing counts only after 3 more bars have closed", () => {
+  const { highs, lows } = legs([100, 120, 110]);
+  const highsAt = n => findSwings(highs.slice(0, n), lows.slice(0, n)).filter(s => s.kind === "high").length;
+  assert.equal(highsAt(8), 0); // the high is bar 5, two bars after it
+  assert.equal(highsAt(9), 1);
+});
+
+test("swing highs and lows alternate on real BTC 1h candles", () => {
+  const kl = JSON.parse(readFileSync(new URL("./btc_1h.json", import.meta.url)));
+  const sw = findSwings(kl.map(k => +k[2]), kl.map(k => +k[3]));
+  assert.ok(sw.length > 10);
+  for (let i = 1; i < sw.length; i++) assert.ok(sw[i].kind !== sw[i - 1].kind && sw[i].i >= sw[i - 1].i);
+});

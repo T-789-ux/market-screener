@@ -1,4 +1,4 @@
-import { FIELDS, TRENDLINE_FIELDS, matchesMulti, matchesQuick, neededTimeframes, tfsOf, uses } from "./conditions.js";
+import { FIELDS, SWING_FIELDS, TRENDLINE_FIELDS, matchesMulti, matchesQuick, neededTimeframes, tfsOf, uses } from "./conditions.js";
 import * as crypto from "./crypto.js";
 import * as stocks from "./stocks.js";
 import { PRESETS } from "./presets.js";
@@ -53,6 +53,7 @@ export async function runScreen(s, onProgress = () => {}) {
       if (note) notes.push(note);
     }
     symbols = Object.keys(data[main]);
+    if (uses(conds, s.sort, SWING_FIELDS)) notes.push("เงื่อนไขสวิงไฮ/สวิงโลใช้ได้เฉพาะคริปโตและหุ้นไทย หุ้นอเมริกายังไม่มีข้อมูลนี้");
   }
   const hits = symbols.map(sym => ({ symbol: sym, byTf: byTfOf(data, sym) }))
     .filter(h => h.byTf[main] && matchesMulti(h.byTf, conds, main));
@@ -110,6 +111,9 @@ const isAlign = (c, tf) => c.field === "macd_align" && c.op === "=" && c.value =
 const isRsiLevel = (c, tf) => c.field === "rsi14" && typeof c.value === "number" && (c.op === "<" || c.op === ">") && (c.tf || $("interval").value) === tf;
 const RSI_DEFAULT = { "<": 30, ">": 70 };
 const isRsiBreak = (c, tf) => c.field === "rsi_res_break" && c.op === "=" && c.value === 1 && (c.tf || $("interval").value) === tf;
+// Latest swing against the previous one: "swing_high_pct > 0" (higher) or "< 0" (lower).
+const SWING_TFS = ["1h", "4h", "1d"], SWING_KINDS = ["high", "low"];
+const isSwing = (c, kind, tf) => c.field === `swing_${kind}_pct` && c.value === 0 && (c.op === "<" || c.op === ">") && (c.tf || $("interval").value) === tf;
 const isBreak = c => (c.field === "support_break" || c.field === "resistance_break") && c.op === "=" && c.value === 1 && !(c.tf || "").includes("|");
 
 function buildQuick() {
@@ -151,6 +155,18 @@ function buildQuick() {
     };
     $("quick-rsi").insertBefore(el("label", {}, [b, " " + tf]), $("quick-rsi").querySelector(".muted"));
   }
+  for (const kind of SWING_KINDS) {
+    for (const tf of SWING_TFS) {
+      const s = select([["", "ไม่สนใจ"], [">", "สูงกว่าก่อนหน้า"], ["<", "ต่ำกว่าก่อนหน้า"]]);
+      s.id = `q-swing-${kind}-${tf}`;
+      s.onchange = () => {
+        condRows().filter(r => isSwing(r.read(), kind, tf)).forEach(r => r.remove());
+        if (s.value) addCondition({ field: `swing_${kind}_pct`, op: s.value, value: 0, tf });
+      };
+      const box = $("quick-swing-" + kind);
+      box.insertBefore(el("label", { textContent: tf + " " }, [s]), box.querySelector(".muted"));
+    }
+  }
   for (const [k, label] of [["", "ไม่ขีด"], ...QUICK_TFS.map(tf => [tf, tf])]) $("tl-tf").append(el("option", { value: k, textContent: label }));
   for (const [k, label] of TL_KINDS) $("tl-kind").append(el("option", { value: k, textContent: label }));
   const applyTl = () => {
@@ -175,6 +191,12 @@ function syncQuick() {
     $("q-rsil-op-" + tf).value = rl ? rl.op : "";
     $("q-rsil-v-" + tf).hidden = !rl;
     if (rl) $("q-rsil-v-" + tf).value = rl.value;
+  }
+  for (const kind of SWING_KINDS) {
+    for (const tf of SWING_TFS) {
+      const c = conds.find(x => isSwing(x, kind, tf));
+      $(`q-swing-${kind}-${tf}`).value = c ? c.op : "";
+    }
   }
   const b = conds.find(isBreak);
   if (b) {
@@ -308,6 +330,21 @@ function lineKindsFor(s, tf) {
   return kinds;
 }
 
+// The two swings compared by the screen's swing conditions on timeframe tf: lines joining them and chart markers.
+const SWING_STYLE = { high: { color: "#38bdf8", name: "สวิงไฮ" }, low: { color: "#fb923c", name: "สวิงโล" } };
+function swingMarks(s, tf, row) {
+  const lines = [], marks = [];
+  for (const kind of SWING_KINDS) {
+    const w = row[`_swing_${kind}`], { color, name } = SWING_STYLE[kind];
+    const used = s.conditions.some(c => tfsOf(c, s.interval).includes(tf) && (c.field === `swing_${kind}_pct` || c.value === `swing_${kind}_pct`));
+    if (!w || !used) continue;
+    const dir = w.v1 > w.v0 ? "สูงขึ้น" : w.v1 < w.v0 ? "ต่ำลง" : "เท่าเดิม";
+    lines.push({ ...w, color, title: name + dir });
+    marks.push({ t: w.t0, above: kind === "high", color, text: "ก่อนหน้า" }, { t: w.t1, above: kind === "high", color, text: "ล่าสุด" });
+  }
+  return { lines, marks };
+}
+
 async function showChart(hit, s, scroll = true) {
   const panel = $("chart-panel");
   panel.hidden = false;
@@ -320,20 +357,22 @@ async function showChart(hit, s, scroll = true) {
     .find(tf => { const r = hit.byTf[tf]; return r && (r.support_break || r.resistance_break); });
   const rsiTf = s.conditions.filter(c => c.field === "rsi_res_break").flatMap(c => tfsOf(c, s.interval))
     .find(tf => hit.byTf[tf] && hit.byTf[tf].rsi_res_break);
-  let current = s.draw_tf || tlTf || rsiTf || tfs[0];
+  const swingTf = s.conditions.filter(c => SWING_FIELDS.has(c.field)).flatMap(c => tfsOf(c, s.interval))[0];
+  let current = s.draw_tf || tlTf || rsiTf || swingTf || tfs[0];
   const draw = async tf => {
     current = tf;
     [...tabs.children].forEach(b => b.classList.toggle("active", b.dataset.tf === tf));
     const box = $("chart");
     box.innerHTML = `<p class="muted">กำลังโหลดกราฟ ${hit.symbol} ${tf}…</p>`;
     try {
-      let bars, sup = null, res = null;
+      let bars, sup = null, res = null, swings = { lines: [], marks: [] };
       if (s.market === "crypto" || s.market === "th") {
         bars = s.market === "crypto" ? crypto.closedBars(await crypto.candles(hit.byTf[s.interval]._pair, tf))
                                      : await stocks.th.bars(hit.symbol, tf);
         if (!bars) { tradingViewWidget(box, stocks.tradingViewSymbol(s.market, hit.symbol), tf); return; }
         const r = hit.byTf[tf] || {};
         sup = r._sup_line; res = r._res_line;
+        swings = swingMarks(s, tf, r);
         if (!(tf in hit.byTf)) { // timeframe not loaded during the scan: work the lines out now
           const { trendlineFields } = await import("./trendlines.js");
           const f = trendlineFields(bars.map(b => b.h), bars.map(b => b.l), bars.map(b => b.c), bars.map(b => b.v), bars.map(b => b.t));
@@ -359,14 +398,15 @@ async function showChart(hit, s, scroll = true) {
         if (sup && want.has("sup")) lines.push({ ...sup, ...LINE_STYLE.sup, title: LINE_STYLE.sup.broke + LINE_STYLE.sup.title });
         if (res && want.has("res")) lines.push({ ...res, ...LINE_STYLE.res, title: LINE_STYLE.res.broke + LINE_STYLE.res.title });
       }
-      const label = lines.length ? " · " + lines.map(l => l.title).join(", ") : (tf === s.draw_tf ? " · ยังไม่พบเทรนไลน์ที่ชัดเจน" : "");
+      const label = lines.length ? " · " + lines.map(l => l.title).join(", ") : (tf === s.draw_tf ? " · ยังไม่พบเทรนไลน์ที่ชัดเจน" : "")
+        + swings.lines.map(l => " · " + l.title).join("");
       let markers = [], xdNote = "";
       if (s.market === "th") {
         const dv = await stocks.dividends();
         const d = dv && dv.symbols[hit.symbol];
         if (d) { markers = d.recent.map(x => ({ date: x.date, text: `XD ${x.amount}` })); xdNote = " · ลูกศรเหลือง = วันขึ้น XD"; }
       }
-      drawChart(box, bars, lines, `${hit.symbol} ${tf} · เส้นส้ม EMA 50 · เส้นม่วง EMA 200${label}${xdNote}`, markers);
+      drawChart(box, bars, [...lines, ...swings.lines], `${hit.symbol} ${tf} · เส้นส้ม EMA 50 · เส้นม่วง EMA 200${label}${xdNote}`, markers, swings.marks);
     } catch (e) {
       box.innerHTML = `<p class="muted">โหลดกราฟไม่สำเร็จ: ${e.message}</p>`;
     }

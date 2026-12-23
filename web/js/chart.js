@@ -14,7 +14,8 @@ const THEME = {
 
 // bars: [{t (unix seconds), o, h, l, c, v}], lines: [{t0, v0, t1, v1, color, title}]
 // markers: [{date: "YYYY-MM-DD", text}] are placed under the first bar on or after that date.
-export function drawChart(container, bars, lines = [], title = "", markers = []) {
+// swings: [{t (bar time), above, color, text}] mark swing highs (above the bar) and swing lows (below it).
+export function drawChart(container, bars, lines = [], title = "", markers = [], swings = []) {
   container.innerHTML = "";
   const head = document.createElement("div");
   head.className = "chart-title";
@@ -40,7 +41,10 @@ export function drawChart(container, bars, lines = [], title = "", markers = [])
     ms.push({ time: bars[i].t, position: "belowBar", color: "#facc15", shape: "arrowUp", text: m.text });
   }
   ms.sort((a, b) => a.time - b.time);
-  if (ms.length) candles.setMarkers(ms);
+  const all = ms.concat(swings.map(w => ({ time: w.t, position: w.above ? "aboveBar" : "belowBar", color: w.color,
+                                           shape: w.above ? "arrowDown" : "arrowUp", text: w.text })));
+  all.sort((a, b) => a.time - b.time);
+  if (all.length) candles.setMarkers(all);
 
   const closes = bars.map(b => b.c);
   const line = (vals, color, w = 1) => {
@@ -80,9 +84,10 @@ export function drawChart(container, bars, lines = [], title = "", markers = [])
 
   // Keep all panes scrolled together.
   const n = bars.length;
-  // Show the last ~150 bars, or back to the latest XD marker if that is earlier.
+  // Show the last ~150 bars, or back to the latest XD marker or the oldest marked swing if that is earlier.
   let from = n - 150;
   if (ms.length) from = Math.min(from, bars.findIndex(b => b.t === ms[ms.length - 1].time) - 10);
+  for (const w of swings) from = Math.min(from, bars.findIndex(b => b.t === w.t) - 10);
   let syncing = false;
   const charts = [price, pane, rpane];
   for (const c of charts) {
