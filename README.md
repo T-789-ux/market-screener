@@ -45,6 +45,12 @@ covers crypto and Thai stocks. Every chart now has an RSI pane with that line (s
 The "RSI 14" quick row sets an RSI level per timeframe: "ต่ำกว่า" (default 30) or "สูงกว่า" (default 70), and the
 number can be changed. It writes an ordinary `rsi14 < 30` condition with that timeframe into the list.
 
+"สวิงไฮล่าสุด" and "สวิงโลล่าสุด" compare the latest swing with the previous one of the same kind, per timeframe
+(1h, 4h, 1d in the quick choices, any timeframe in the condition list). They write `swing_high_pct > 0` (higher) or
+`< 0` (lower); the number is the difference in percent, so it can also be used as a minimum move. A swing is the
+highest high or lowest low of 3 bars on each side, so it counts once 3 more bars have closed, and highs and lows
+always alternate (`web/js/swings.js`). The chart marks and joins the two swings. Crypto and Thai stocks only.
+
 ## Charts
 
 Click a result to see its chart: candles, EMA 50 (orange), EMA 200 (purple), the trendline that broke
@@ -79,7 +85,7 @@ The same workflow also runs on a schedule and can be started by hand from the Ac
 
 - `web/` – the site: `index.html`, `style.css`, `js/`
   - `js/crypto.js`, `js/stocks.js` – data
-  - `js/bars.js`, `js/indicators.js`, `js/trendlines.js`, `js/conditions.js` – calculations
+  - `js/bars.js`, `js/indicators.js`, `js/trendlines.js`, `js/swings.js`, `js/conditions.js` – calculations
   - `js/presets.js`, `js/store.js`, `js/app.js` – presets, saved screens, page logic
 - `scripts/build_candles.py` – the Thai candle job; `scripts/build_trendlines.py`, `app/` – the US trendline job (Python)
 - `tests/` – Python tests (`pytest`) and JS tests (`node --test tests/js/test.mjs`)

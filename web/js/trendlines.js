@@ -2,7 +2,7 @@
 // support: rising line under swing lows, broken by a close below it.
 // resistance: falling line over swing highs, broken by a close above it.
 
-function pivots(vals, lo, hi, k, wantLow) {
+export function pivots(vals, lo, hi, k, wantLow) {
   const out = [];
   for (let i = Math.max(lo, k); i < Math.min(hi, vals.length - k); i++) {
     const win = vals.slice(i - k, i + k + 1);
