@@ -1,4 +1,5 @@
 // Indicator and trendline fields from closed candles. Crypto and Thai stocks both screen through this.
+import { divergenceFields } from "./divergence.js";
 import { ema, macd, macdAlign, rsi, volumeRatio } from "./indicators.js";
 import { swingFields } from "./swings.js";
 import { rsiTrendFields, trendlineFields } from "./trendlines.js";
@@ -22,6 +23,7 @@ export function barRow(row, bars) {
     ...trendlineFields(highs, lows, closes, vols, times),
     ...rsiTrendFields(r, times),
     ...swingFields(highs, lows, times),
+    ...divergenceFields(highs, lows, r, m, times),
   };
 }
 

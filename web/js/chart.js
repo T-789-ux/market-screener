@@ -15,7 +15,8 @@ const THEME = {
 // bars: [{t (unix seconds), o, h, l, c, v}], lines: [{t0, v0, t1, v1, color, title}]
 // markers: [{date: "YYYY-MM-DD", text}] are placed under the first bar on or after that date.
 // swings: [{t (bar time), above, color, text}] mark swing highs (above the bar) and swing lows (below it).
-export function drawChart(container, bars, lines = [], title = "", markers = [], swings = []) {
+// divs: [{osc: "rsi" | "macd", price, ind, color, title}] draw a divergence on the candles and on the indicator's pane.
+export function drawChart(container, bars, lines = [], title = "", markers = [], swings = [], divs = []) {
   container.innerHTML = "";
   const head = document.createElement("div");
   head.className = "chart-title";
@@ -82,12 +83,27 @@ export function drawChart(container, bars, lines = [], title = "", markers = [],
     s.setData([{ time: rt.t0, value: rt.v0 }, { time: rt.t1, value: rt.v1 }]);
   }
 
+  // Divergences: one line on the candles and one on the RSI or MACD pane. RSI and MACD can share the candle line.
+  const segment = (chart, l, color) => {
+    const s = chart.addLineSeries({ color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+    s.setData([{ time: l.t0, value: l.v0 }, { time: l.t1, value: l.v1 }]);
+  };
+  const drawn = new Set();
+  for (const d of divs) {
+    const key = `${d.price.t0}-${d.price.t1}-${d.color}`;
+    if (!drawn.has(key)) segment(price, d.price, d.color);
+    drawn.add(key);
+    segment(d.osc === "rsi" ? rpane : pane, d.ind, d.color);
+  }
+
   // Keep all panes scrolled together.
   const n = bars.length;
-  // Show the last ~150 bars, or back to the latest XD marker or the oldest marked swing if that is earlier.
-  let from = n - 150;
-  if (ms.length) from = Math.min(from, bars.findIndex(b => b.t === ms[ms.length - 1].time) - 10);
+  // Divergences are short and recent: zoom in, and leave room so the labels on the right don't cover them.
+  // Otherwise show the last ~150 bars, or back to the latest XD marker or the oldest marked swing if that is earlier.
+  let from = n - (divs.length ? 90 : 150);
+  if (ms.length && !divs.length) from = Math.min(from, bars.findIndex(b => b.t === ms[ms.length - 1].time) - 10);
   for (const w of swings) from = Math.min(from, bars.findIndex(b => b.t === w.t) - 10);
+  for (const d of divs) from = Math.min(from, bars.findIndex(b => b.t === d.price.t0) - 10);
   let syncing = false;
   const charts = [price, pane, rpane];
   for (const c of charts) {
@@ -98,7 +114,7 @@ export function drawChart(container, bars, lines = [], title = "", markers = [],
       syncing = false;
     });
   }
-  price.timeScale().setVisibleLogicalRange({ from: Math.max(0, from), to: n + 3 });
+  price.timeScale().setVisibleLogicalRange({ from: Math.max(0, from), to: n + (divs.length ? 14 : 3) });
 }
 
 // Fallback when we have no candles for a stock: TradingView's free embedded chart, with MACD.
