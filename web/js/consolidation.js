@@ -1,6 +1,7 @@
 // Consolidation (คอนโซลิเดชัน / พักตัวในกรอบ): price has been moving sideways inside a box up to the latest closed bar.
 
-const MIN_BARS = 20, MAX_BARS = 100;
+// Shortest and longest box looked for. Screens set their own minimum with "cons_bars >= N".
+export const MIN_BARS = 10, MAX_BARS = 200;
 // Choppiness Index at or above this is the usual reading for a sideways market. It compares how far the bars travelled
 // in total with the height of the box, so it fits any coin or stock and any box length.
 const MIN_CHOP = 61.8;
@@ -39,11 +40,11 @@ export function findConsolidation(highs, lows, closes) {
   return best;
 }
 
-// consolidation: 1 or 0. cons_bars: length of the box. cons_width_pct: its height in percent of the bottom.
+// cons_bars: length of the box in bars. cons_width_pct: its height in percent of the bottom. Both null without a box.
 // _cons: the box for the chart.
 export function consolidationFields(highs, lows, closes, times) {
   const b = findConsolidation(highs, lows, closes), n = closes.length;
-  if (!b) return { consolidation: 0, cons_bars: null, cons_width_pct: null, _cons: null };
-  return { consolidation: 1, cons_bars: n - b.from, cons_width_pct: (b.top - b.bottom) / b.bottom * 100,
+  if (!b) return { cons_bars: null, cons_width_pct: null, _cons: null };
+  return { cons_bars: n - b.from, cons_width_pct: (b.top - b.bottom) / b.bottom * 100,
            _cons: { t0: times[b.from], t1: times[n - 1], top: b.top, bottom: b.bottom } };
 }

@@ -61,12 +61,12 @@ side of zero and ends when MACD crosses its signal line; an RSI wave is one move
 high) (`web/js/divergence.js`). The chart draws the line on the candles and on the indicator and numbers the two waves.
 Crypto and Thai stocks only.
 
-"คอนโซลิเดชัน" (`consolidation = 1`) finds price moving sideways in a box up to the latest closed bar. The quick choices
-cover 4h, 1d, 1w (ticking several means all of them) or any one of the three; the condition list takes any timeframe. The box
-is the longest one of 20 to 100 bars whose Choppiness Index is at least 61.8, where price has gone between the top and
+"คอนโซลิเดชัน" (`cons_bars >= 20`) finds price moving sideways in a box up to the latest closed bar. The quick choices
+cover 4h, 1d, 1w (ticking several means all of them) or any one of the three, each with its own minimum number of bars (10 to 200, default 20); the condition list takes any timeframe. The box
+is the longest one of 10 to 200 bars whose Choppiness Index is at least 61.8, where price has gone between the top and
 bottom quarter at least four times taking turns, and the last close is still inside the box of the bars before it
-(`web/js/consolidation.js`). `cons_width_pct` (height of the box in percent) and `cons_bars` (its length) can be used as
-extra conditions, for example `cons_width_pct < 10`. The chart draws the top and bottom edge. Crypto and Thai stocks only.
+(`web/js/consolidation.js`). `cons_bars` is its length, so `cons_bars <= 50` sets a maximum, and `cons_width_pct`
+is its height in percent, for example `cons_width_pct < 10`. The chart draws the top and bottom edge. Crypto and Thai stocks only.
 
 ## Charts
 

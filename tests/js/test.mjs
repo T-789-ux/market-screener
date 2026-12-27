@@ -231,13 +231,12 @@ test("consolidation is a sideways box that price has not left", () => {
   const range = Array.from({ length: 40 }, (_, i) => 100 + wave[i % 10]);
   const fields = closes => consolidationFields(closes.map(c => c + 1), closes.map(c => c - 1), closes, closes.map((_, i) => i));
   const side = fields([...climb, ...range]);
-  assert.equal(side.consolidation, 1);
   assert.ok(side.cons_bars >= 40 && side.cons_bars <= 45);
   assert.ok(side._cons.top === 111 && side._cons.t1 === 79);
-  assert.equal(fields(climb).consolidation, 0);                               // a trend
-  assert.equal(fields([...climb, ...range, 118]).consolidation, 0);           // closed above the box
-  assert.equal(fields([...climb, ...range, 92]).consolidation, 0);            // closed below the box
-  assert.equal(fields([...climb, ...range.slice(0, 10)]).consolidation, 0);   // too short
-  assert.equal(fields([...climb, ...Array(60).fill(100)]).consolidation, 0);  // flat but only two edge visits
+  assert.equal(fields(climb).cons_bars, null);                               // a trend
+  assert.equal(fields([...climb, ...range, 118]).cons_bars, null);           // closed above the box
+  assert.equal(fields([...climb, ...range, 92]).cons_bars, null);            // closed below the box
+  assert.equal(fields([...climb, ...range.slice(0, 10)]).cons_bars, null);   // too short
+  assert.equal(fields([...climb, ...Array(60).fill(100)]).cons_bars, null);  // flat but only two edge visits
   assert.equal(findConsolidation(Array(60).fill(5), Array(60).fill(5), Array(60).fill(5)), null); // no trading at all
 });

@@ -20,9 +20,8 @@ export const FIELDS = {
   resistance_break: "ทะลุเส้นกด (1 = ใช่)",
   swing_high_pct: "สวิงไฮล่าสุดเทียบก่อนหน้า (%) [คริปโต/หุ้นไทย]",
   swing_low_pct: "สวิงโลล่าสุดเทียบก่อนหน้า (%) [คริปโต/หุ้นไทย]",
-  consolidation: "คอนโซลิเดชัน พักตัวในกรอบ (1 = ใช่) [คริปโต/หุ้นไทย]",
+  cons_bars: "คอนโซลิเดชัน: จำนวนแท่ง [คริปโต/หุ้นไทย]",
   cons_width_pct: "คอนโซลิเดชัน: ความกว้างกรอบ (%) [คริปโต/หุ้นไทย]",
-  cons_bars: "คอนโซลิเดชัน: ความยาวกรอบ (แท่ง) [คริปโต/หุ้นไทย]",
   osc_bull_div: "ไดเวอร์เจนซ์ขาขึ้น RSI หรือ MACD (1 = ใช่) [คริปโต/หุ้นไทย]",
   osc_bear_div: "ไดเวอร์เจนซ์ขาลง RSI หรือ MACD (1 = ใช่) [คริปโต/หุ้นไทย]",
   rsi_bull_div: "ไดเวอร์เจนซ์ขาขึ้น RSI (1 = ใช่) [คริปโต/หุ้นไทย]",
@@ -49,7 +48,7 @@ for (const [k, l] of [["sup", "เทรนไลน์ขาขึ้น"], ["r
 
 export const TRENDLINE_FIELDS = new Set(Object.keys(FIELDS).filter(f => /^(sup_|res_|support_break|resistance_break)/.test(f)));
 export const SWING_FIELDS = new Set(["swing_high_pct", "swing_low_pct"]);
-export const CONSOLIDATION_FIELDS = new Set(["consolidation", "cons_width_pct", "cons_bars"]);
+export const CONSOLIDATION_FIELDS = new Set(["cons_bars", "cons_width_pct"]);
 // Divergence between price and RSI/MACD. (Fields that start with "div_" are dividends.)
 export const DIVERGENCE_FIELDS = new Set(Object.keys(FIELDS).filter(f => /^(osc|rsi|macd)_(bull|bear)_div$/.test(f)));
 export const QUICK_FIELDS = new Set(["price", "change_pct", "turnover"]);

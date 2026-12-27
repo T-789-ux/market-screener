@@ -3,6 +3,7 @@ import * as crypto from "./crypto.js";
 import * as stocks from "./stocks.js";
 import { PRESETS } from "./presets.js";
 import * as store from "./store.js";
+import { MAX_BARS, MIN_BARS } from "./consolidation.js";
 import { drawChart, tradingViewWidget } from "./chart.js";
 import { chartLines } from "./trendlines.js";
 
@@ -119,9 +120,10 @@ const isSwing = (c, kind, tf) => c.field === `swing_${kind}_pct` && c.value === 
 // Divergence between price and RSI, MACD or either ("osc"): "rsi_bull_div = 1" or "rsi_bear_div = 1".
 const DIV_OSCS = ["osc", "rsi", "macd"], DIV_TFS = [...QUICK_TFS, ANY_TF];
 const isDiv = (c, osc, tf) => (c.field === `${osc}_bull_div` || c.field === `${osc}_bear_div`) && c.op === "=" && c.value === 1 && (c.tf || $("interval").value) === tf;
-// Consolidation: "consolidation = 1" on one timeframe, or on any of 4h, 1d and 1w.
+// Consolidation of at least N bars: "cons_bars >= N" on one timeframe, or on any of 4h, 1d and 1w.
+const CONS_DEFAULT = 20;
 const CONS_TFS = [["4h", "4h"], ["1d", "1d"], ["1w", "1w"], [HIGH_TFS, "อันใดอันหนึ่ง"]];
-const isCons = (c, tf) => c.field === "consolidation" && c.op === "=" && c.value === 1 && (c.tf || $("interval").value) === tf;
+const isCons = (c, tf) => c.field === "cons_bars" && c.op === ">=" && typeof c.value === "number" && (c.tf || $("interval").value) === tf;
 const isBreak = c => (c.field === "support_break" || c.field === "resistance_break") && c.op === "=" && c.value === 1 && !(c.tf || "").includes("|");
 
 function buildQuick() {
@@ -177,11 +179,16 @@ function buildQuick() {
   }
   for (const [tf, label] of CONS_TFS) {
     const b = el("input", { type: "checkbox", id: "q-cons-" + tf });
-    b.onchange = () => {
+    const num = el("input", { type: "number", id: "q-cons-n-" + tf, min: MIN_BARS, max: MAX_BARS, step: 1, value: CONS_DEFAULT });
+    const bars = el("span", { hidden: true }, [" ≥ ", num, " แท่ง"]);
+    const apply = () => {
       condRows().filter(r => isCons(r.read(), tf)).forEach(r => r.remove());
-      if (b.checked) addCondition({ field: "consolidation", op: "=", value: 1, tf });
+      num.value = Math.min(MAX_BARS, Math.max(MIN_BARS, Math.round(Number(num.value)) || CONS_DEFAULT));
+      bars.hidden = !b.checked;
+      if (b.checked) addCondition({ field: "cons_bars", op: ">=", value: Number(num.value), tf });
     };
-    $("quick-cons").insertBefore(el("label", {}, [b, " " + label]), $("quick-cons").querySelector(".muted"));
+    b.onchange = apply; num.onchange = apply;
+    $("quick-cons").insertBefore(el("label", {}, [b, " " + label, bars]), $("quick-cons").querySelector(".muted"));
   }
   for (const osc of DIV_OSCS) {
     for (const tf of DIV_TFS) {
@@ -226,7 +233,12 @@ function syncQuick() {
       $(`q-swing-${kind}-${tf}`).value = c ? c.op : "";
     }
   }
-  for (const [tf] of CONS_TFS) $("q-cons-" + tf).checked = conds.some(x => isCons(x, tf));
+  for (const [tf] of CONS_TFS) {
+    const c = conds.find(x => isCons(x, tf)), num = $("q-cons-n-" + tf);
+    $("q-cons-" + tf).checked = !!c;
+    num.parentElement.hidden = !c;
+    if (c) num.value = c.value;
+  }
   for (const osc of DIV_OSCS) {
     for (const tf of DIV_TFS) {
       const c = conds.find(x => isDiv(x, osc, tf));
@@ -272,7 +284,7 @@ function loadScreen(p) {
 
 function fmt(v, col) {
   if (v == null) return "–";
-  if (DIVERGENCE_FIELDS.has(col) || col === "consolidation") return v ? "✓" : "–";
+  if (DIVERGENCE_FIELDS.has(col)) return v ? "✓" : "–";
   if (typeof v !== "number") return v;
   if (Number.isInteger(v) && Math.abs(v) < 1000) return String(v);
   if (col === "turnover") return v >= 1e6 ? (v / 1e6).toFixed(2) + " ล้าน" : v.toFixed(0);
@@ -290,7 +302,7 @@ function columns(s) {
   for (const c of s.conditions) {
     for (const tf of tfsOf(c, main)) {
       add(c.field, tf);
-      if (c.field === "consolidation") add("cons_width_pct", tf);
+      if (c.field === "cons_bars") add("cons_width_pct", tf);
       if (typeof c.value === "string") add(c.value, tf);
     }
   }
@@ -465,7 +477,7 @@ async function showChart(hit, s, scroll = true) {
         const d = dv && dv.symbols[hit.symbol];
         if (d) { markers = d.recent.map(x => ({ date: x.date, text: `XD ${x.amount}` })); xdNote = " · ลูกศรเหลือง = วันขึ้น XD"; }
       }
-      drawChart(box, bars, [...lines, ...swings.lines, ...cons.lines], `${hit.symbol} ${tf} · เส้นส้ม EMA 50 · เส้นม่วง EMA 200${label}${xdNote}`, markers, swings.marks, divs);
+      drawChart(box, bars, [...lines, ...swings.lines, ...cons.lines], `${hit.symbol} ${tf} · เส้นส้ม EMA 50 · เส้นม่วง EMA 200${label}${xdNote}`, markers, swings.marks, divs, cons.lines[0]?.t0);
     } catch (e) {
       box.innerHTML = `<p class="muted">โหลดกราฟไม่สำเร็จ: ${e.message}</p>`;
     }

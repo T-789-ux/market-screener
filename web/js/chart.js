@@ -15,8 +15,9 @@ const THEME = {
 // bars: [{t (unix seconds), o, h, l, c, v}], lines: [{t0, v0, t1, v1, color, title}]
 // markers: [{date: "YYYY-MM-DD", text}] are placed under the first bar on or after that date.
 // swings: [{t (bar time), above, color, text}] mark swing highs (above the bar) and swing lows (below it).
+// showFrom: bar time that must be in view when the chart opens.
 // divs: [{osc: "rsi" | "macd", price, ind, color, title}] draw a divergence on the candles and on the indicator's pane.
-export function drawChart(container, bars, lines = [], title = "", markers = [], swings = [], divs = []) {
+export function drawChart(container, bars, lines = [], title = "", markers = [], swings = [], divs = [], showFrom = null) {
   container.innerHTML = "";
   const head = document.createElement("div");
   head.className = "chart-title";
@@ -110,6 +111,7 @@ export function drawChart(container, bars, lines = [], title = "", markers = [],
   if (ms.length && !divs.length) from = Math.min(from, bars.findIndex(b => b.t === ms[ms.length - 1].time) - 10);
   for (const w of swings) from = Math.min(from, bars.findIndex(b => b.t === w.t) - 10);
   for (const d of divs) from = Math.min(from, bars.findIndex(b => b.t === d.price.t0) - 10);
+  if (showFrom !== null) from = Math.min(from, bars.findIndex(b => b.t === showFrom) - 10);
   let syncing = false;
   const charts = [price, pane, rpane];
   for (const c of charts) {

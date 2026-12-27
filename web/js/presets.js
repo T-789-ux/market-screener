@@ -82,7 +82,7 @@ export const PRESETS = [
   { name: "หุ้นไทย: ไดเวอร์เจนซ์ขาลง RSI หรือ MACD (ไทม์เฟรมใดก็ได้)", market: "th", interval: "1d", sort: "turnover",
     conditions: [{ field: "osc_bear_div", op: "=", value: 1, tf: ANY_TF }, { field: "turnover", op: ">=", value: 2e7 }] },
   { name: "คริปโต: คอนโซลิเดชัน 4H, 1D หรือ 1W", market: "crypto", interval: "1d", sort: "turnover",
-    conditions: [{ field: "consolidation", op: "=", value: 1, tf: HIGH_TFS }, { field: "turnover", op: ">=", value: 1e6 }] },
+    conditions: [{ field: "cons_bars", op: ">=", value: 20, tf: HIGH_TFS }, { field: "turnover", op: ">=", value: 1e6 }] },
   { name: "หุ้นไทย: คอนโซลิเดชัน 4H, 1D หรือ 1W", market: "th", interval: "1d", sort: "turnover",
-    conditions: [{ field: "consolidation", op: "=", value: 1, tf: HIGH_TFS }, { field: "turnover", op: ">=", value: 2e7 }] },
+    conditions: [{ field: "cons_bars", op: ">=", value: 20, tf: HIGH_TFS }, { field: "turnover", op: ">=", value: 2e7 }] },
 ];
