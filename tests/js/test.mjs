@@ -173,30 +173,51 @@ test("swing highs and lows alternate on real BTC 1h candles", () => {
   for (let i = 1; i < sw.length; i++) assert.ok(sw[i].kind !== sw[i - 1].kind && sw[i].i >= sw[i - 1].i);
 });
 
-import { divergenceFields, findDivergence } from "../../web/js/divergence.js";
+import { divergenceFields, findDivergence, macdWaves, rsiWaves } from "../../web/js/divergence.js";
 
-test("divergence between price swings and an indicator", () => {
+test("MACD waves are histogram groups and ignore a tiny flip", () => {
+  const hist = [null, -2, -4, -2, 0.1, -3, -1, 2, 4, 2, -2, -3];
+  assert.deepEqual(macdWaves(hist), [
+    { side: "down", from: 1, to: 6, end: 7 }, { side: "up", from: 7, to: 9, end: 10 }, { side: "down", from: 10, to: 11, end: null }]);
+});
+
+test("RSI waves end when RSI turns back 10 points", () => {
+  const w = rsiWaves([null, 60, 40, 25, 30, 28, 36, 50, 45, 52, 41, 30]);
+  assert.deepEqual(w.map(x => [x.side, x.from, x.to, x.end]), [["down", 1, 6, 6], ["up", 3, 10, 10], ["down", 9, 11, null]]);
+});
+
+test("waves that have ended don't change when more bars arrive", () => {
+  const kl = JSON.parse(readFileSync(new URL("./btc_1h.json", import.meta.url)));
+  const closes = kl.map(k => +k[4]);
+  for (const f of [c => macdWaves(macd(c)[2]), c => rsiWaves(rsi(c))]) {
+    const full = f(closes);
+    assert.ok(full.length > 5);
+    for (let i = 1; i < full.length; i++) assert.notEqual(full[i].side, full[i - 1].side);
+    for (let n = 100; n < closes.length; n += 7) {
+      const part = f(closes.slice(0, n)).filter(w => w.end !== null);
+      assert.deepEqual(part, full.slice(0, part.length));
+    }
+  }
+});
+
+test("divergence compares the last two waves, whatever their length", () => {
   const flip = a => a.map(v => 200 - v);
   const { highs, lows, times } = legs([130, 100, 115, 95, 105]);   // lows at bars 5 (99) and 15 (94)
   const osc = legs([60, 25, 50, 35, 55]).lows;                     // indicator lows 24, then 34: higher
-  assert.deepEqual(findDivergence(highs, lows, osc, "bull"), { i0: 5, i1: 15, o0: 5, o1: 15 });
-  assert.equal(findDivergence(highs, lows, osc, "bear"), null);
-  // The mirror image is a bearish divergence.
-  assert.deepEqual(findDivergence(flip(lows), flip(highs), flip(osc), "bear"), { i0: 5, i1: 15, o0: 5, o1: 15 });
-  // No divergence when the indicator also makes a lower low, or when the difference is too small.
-  assert.equal(findDivergence(highs, lows, legs([60, 35, 50, 25, 55]).lows, "bull"), null);
-  assert.equal(findDivergence(highs, lows, osc, "bull", () => 11), null);
-  // Gone once price falls below the second low.
-  assert.equal(findDivergence([...highs, 95], [...lows, 90], [...osc, 50], "bull"), null);
+  const waves = rsiWaves(osc), found = { i0: 5, i1: 15, o0: 5, o1: 15 };
+  assert.deepEqual(findDivergence(highs, lows, osc, waves, "bull"), found);
+  assert.equal(findDivergence(highs, lows, osc, waves, "bear"), null);
+  assert.deepEqual(findDivergence(flip(lows), flip(highs), flip(osc), rsiWaves(flip(osc)), "bear"), found);
+  const deeper = legs([60, 35, 50, 25, 55]).lows;                  // indicator also makes a lower low
+  assert.equal(findDivergence(highs, lows, deeper, rsiWaves(deeper), "bull"), null);
+  assert.equal(findDivergence(highs, lows, osc, waves, "bull", () => 11), null); // difference too small
+  assert.equal(findDivergence([...highs, 95], [...lows, 90], [...osc, 50], rsiWaves([...osc, 50]), "bull"), null); // price fell through
+  const later = k => [...osc, ...Array(k).fill(54)], hold = (a, k) => [...a, ...Array(k).fill(110)];
+  assert.ok(findDivergence(hold(highs, 6), hold(lows, 6), later(6), rsiWaves(later(6)), "bull"));
+  assert.equal(findDivergence(hold(highs, 12), hold(lows, 12), later(12), rsiWaves(later(12)), "bull"), null); // too old
 
-  const f = divergenceFields(highs, lows, osc, osc.map(() => 0), times);
+  const zero = osc.map(() => 0);
+  const f = divergenceFields(highs, lows, osc, zero, zero, times);
   assert.deepEqual([f.rsi_bull_div, f.macd_bull_div, f.osc_bull_div, f.osc_bear_div], [1, 0, 1, 0]);
   assert.deepEqual(f._divs, [{ osc: "rsi", side: "bull", price: { t0: 5, v0: 99, t1: 15, v1: 94 }, ind: { t0: 5, v0: 24, t1: 15, v1: 34 } }]);
-});
-
-test("a divergence expires when its second swing is more than 10 bars old", () => {
-  const { highs, lows } = legs([130, 100, 115, 95, 105, 106, 107]);
-  const osc = legs([60, 25, 50, 35, 55, 56, 57]).lows;
-  assert.ok(findDivergence(highs.slice(0, 26), lows.slice(0, 26), osc.slice(0, 26), "bull"));
-  assert.equal(findDivergence(highs.slice(0, 27), lows.slice(0, 27), osc.slice(0, 27), "bull"), null);
 });

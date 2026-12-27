@@ -53,10 +53,13 @@ always alternate (`web/js/swings.js`). The chart marks and joins the two swings.
 
 "ไดเวอร์เจนซ์" finds regular divergence between the candles and RSI 14, the MACD line, or either one, on every
 timeframe (15m, 1h, 4h, 1d, 1w) or on any of them. Bullish (`rsi_bull_div`, `macd_bull_div`, `osc_bull_div` = 1): price
-makes a lower swing low while the indicator makes a higher low. Bearish (`*_bear_div`): price makes a higher swing high
-while the indicator makes a lower high. The two swings are 5 to 60 bars apart, nothing between them crosses the line that
-joins them, and the second one is within the last 10 closed bars and has not been passed by price since
-(`web/js/divergence.js`). The chart draws the line on the candles and on the indicator. Crypto and Thai stocks only.
+makes a lower low while the indicator makes a higher low. Bearish (`*_bear_div`): price makes a higher high
+while the indicator makes a lower high. It compares whole waves (ชุด) of the indicator, not a fixed number of bars: the
+latest finished wave against the previous one on the same side. A MACD wave is one group of histogram bars on the same
+side of zero and ends when MACD crosses its signal line; an RSI wave is one move down or up and ends when RSI turns back
+10 points. The signal shows for 10 bars after the second wave ends, as long as price does not pass that wave's low (or
+high) (`web/js/divergence.js`). The chart draws the line on the candles and on the indicator and numbers the two waves.
+Crypto and Thai stocks only.
 
 ## Charts
 

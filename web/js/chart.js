@@ -95,6 +95,12 @@ export function drawChart(container, bars, lines = [], title = "", markers = [],
     drawn.add(key);
     segment(d.osc === "rsi" ? rpane : pane, d.ind, d.color);
   }
+  // Number the two waves (ชุด) that were compared, on the indicator itself.
+  for (const [osc, series] of [["macd", ml], ["rsi", rl]]) {
+    const waves = divs.filter(d => d.osc === osc).flatMap(d => [["1", d.ind.t0], ["2", d.ind.t1]].map(([no, time]) => ({
+      time, position: d.side === "bull" ? "belowBar" : "aboveBar", color: d.color, shape: "circle", size: 0.5, text: "ชุด " + no })));
+    if (waves.length) series.setMarkers(waves.sort((a, b) => a.time - b.time));
+  }
 
   // Keep all panes scrolled together.
   const n = bars.length;

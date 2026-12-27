@@ -23,7 +23,7 @@ export function barRow(row, bars) {
     ...trendlineFields(highs, lows, closes, vols, times),
     ...rsiTrendFields(r, times),
     ...swingFields(highs, lows, times),
-    ...divergenceFields(highs, lows, r, m, times),
+    ...divergenceFields(highs, lows, r, m, h, times),
   };
 }
 
