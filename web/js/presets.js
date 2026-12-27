@@ -1,3 +1,5 @@
+import { ANY_TF } from "./conditions.js";
+
 // tf on a condition: "" = the screen's timeframe, "1h" = that timeframe, "1d|1w" = either one.
 export const PRESETS = [
   // draw_tf: the chart opens on this timeframe and always shows the latest support and resistance lines.
@@ -71,4 +73,12 @@ export const PRESETS = [
   { name: "หุ้นอเมริกา: MACD เหนือศูนย์และเหนือ Signal, ราคาเหนือ EMA 200", market: "us", interval: "1d", sort: "turnover",
     conditions: [{ field: "macd", op: ">", value: 0 }, { field: "macd", op: ">", value: "macd_signal" },
                  { field: "price", op: ">", value: "ema200" }, { field: "turnover", op: ">=", value: 5e7 }] },
+  { name: "คริปโต: ไดเวอร์เจนซ์ขาขึ้น RSI หรือ MACD (ไทม์เฟรมใดก็ได้)", market: "crypto", interval: "1d", sort: "turnover",
+    conditions: [{ field: "osc_bull_div", op: "=", value: 1, tf: ANY_TF }, { field: "turnover", op: ">=", value: 1e6 }] },
+  { name: "หุ้นไทย: ไดเวอร์เจนซ์ขาขึ้น RSI หรือ MACD (ไทม์เฟรมใดก็ได้)", market: "th", interval: "1d", sort: "turnover",
+    conditions: [{ field: "osc_bull_div", op: "=", value: 1, tf: ANY_TF }, { field: "turnover", op: ">=", value: 2e7 }] },
+  { name: "คริปโต: ไดเวอร์เจนซ์ขาลง RSI หรือ MACD (ไทม์เฟรมใดก็ได้)", market: "crypto", interval: "1d", sort: "turnover",
+    conditions: [{ field: "osc_bear_div", op: "=", value: 1, tf: ANY_TF }, { field: "turnover", op: ">=", value: 1e6 }] },
+  { name: "หุ้นไทย: ไดเวอร์เจนซ์ขาลง RSI หรือ MACD (ไทม์เฟรมใดก็ได้)", market: "th", interval: "1d", sort: "turnover",
+    conditions: [{ field: "osc_bear_div", op: "=", value: 1, tf: ANY_TF }, { field: "turnover", op: ">=", value: 2e7 }] },
 ];

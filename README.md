@@ -51,6 +51,13 @@ number can be changed. It writes an ordinary `rsi14 < 30` condition with that ti
 highest high or lowest low of 3 bars on each side, so it counts once 3 more bars have closed, and highs and lows
 always alternate (`web/js/swings.js`). The chart marks and joins the two swings. Crypto and Thai stocks only.
 
+"ไดเวอร์เจนซ์" finds regular divergence between the candles and RSI 14, the MACD line, or either one, on every
+timeframe (15m, 1h, 4h, 1d, 1w) or on any of them. Bullish (`rsi_bull_div`, `macd_bull_div`, `osc_bull_div` = 1): price
+makes a lower swing low while the indicator makes a higher low. Bearish (`*_bear_div`): price makes a higher swing high
+while the indicator makes a lower high. The two swings are 5 to 60 bars apart, nothing between them crosses the line that
+joins them, and the second one is within the last 10 closed bars and has not been passed by price since
+(`web/js/divergence.js`). The chart draws the line on the candles and on the indicator. Crypto and Thai stocks only.
+
 ## Charts
 
 Click a result to see its chart: candles, EMA 50 (orange), EMA 200 (purple), the trendline that broke
@@ -85,7 +92,7 @@ The same workflow also runs on a schedule and can be started by hand from the Ac
 
 - `web/` – the site: `index.html`, `style.css`, `js/`
   - `js/crypto.js`, `js/stocks.js` – data
-  - `js/bars.js`, `js/indicators.js`, `js/trendlines.js`, `js/swings.js`, `js/conditions.js` – calculations
+  - `js/bars.js`, `js/indicators.js`, `js/trendlines.js`, `js/swings.js`, `js/divergence.js`, `js/conditions.js` – calculations
   - `js/presets.js`, `js/store.js`, `js/app.js` – presets, saved screens, page logic
 - `scripts/build_candles.py` – the Thai candle job; `scripts/build_trendlines.py`, `app/` – the US trendline job (Python)
 - `tests/` – Python tests (`pytest`) and JS tests (`node --test tests/js/test.mjs`)
