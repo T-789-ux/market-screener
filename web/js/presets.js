@@ -1,4 +1,4 @@
-import { ANY_TF } from "./conditions.js";
+import { ANY_TF, HIGH_TFS } from "./conditions.js";
 
 // tf on a condition: "" = the screen's timeframe, "1h" = that timeframe, "1d|1w" = either one.
 export const PRESETS = [
@@ -81,4 +81,8 @@ export const PRESETS = [
     conditions: [{ field: "osc_bear_div", op: "=", value: 1, tf: ANY_TF }, { field: "turnover", op: ">=", value: 1e6 }] },
   { name: "หุ้นไทย: ไดเวอร์เจนซ์ขาลง RSI หรือ MACD (ไทม์เฟรมใดก็ได้)", market: "th", interval: "1d", sort: "turnover",
     conditions: [{ field: "osc_bear_div", op: "=", value: 1, tf: ANY_TF }, { field: "turnover", op: ">=", value: 2e7 }] },
+  { name: "คริปโต: คอนโซลิเดชัน 4H, 1D หรือ 1W", market: "crypto", interval: "1d", sort: "turnover",
+    conditions: [{ field: "cons_bars", op: ">=", value: 20, tf: HIGH_TFS }, { field: "turnover", op: ">=", value: 1e6 }] },
+  { name: "หุ้นไทย: คอนโซลิเดชัน 4H, 1D หรือ 1W", market: "th", interval: "1d", sort: "turnover",
+    conditions: [{ field: "cons_bars", op: ">=", value: 20, tf: HIGH_TFS }, { field: "turnover", op: ">=", value: 2e7 }] },
 ];

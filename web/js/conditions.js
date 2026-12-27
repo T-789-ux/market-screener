@@ -20,6 +20,8 @@ export const FIELDS = {
   resistance_break: "ทะลุเส้นกด (1 = ใช่)",
   swing_high_pct: "สวิงไฮล่าสุดเทียบก่อนหน้า (%) [คริปโต/หุ้นไทย]",
   swing_low_pct: "สวิงโลล่าสุดเทียบก่อนหน้า (%) [คริปโต/หุ้นไทย]",
+  cons_bars: "คอนโซลิเดชัน: จำนวนแท่ง [คริปโต/หุ้นไทย]",
+  cons_width_pct: "คอนโซลิเดชัน: ความกว้างกรอบ (%) [คริปโต/หุ้นไทย]",
   osc_bull_div: "ไดเวอร์เจนซ์ขาขึ้น RSI หรือ MACD (1 = ใช่) [คริปโต/หุ้นไทย]",
   osc_bear_div: "ไดเวอร์เจนซ์ขาลง RSI หรือ MACD (1 = ใช่) [คริปโต/หุ้นไทย]",
   rsi_bull_div: "ไดเวอร์เจนซ์ขาขึ้น RSI (1 = ใช่) [คริปโต/หุ้นไทย]",
@@ -46,6 +48,7 @@ for (const [k, l] of [["sup", "เทรนไลน์ขาขึ้น"], ["r
 
 export const TRENDLINE_FIELDS = new Set(Object.keys(FIELDS).filter(f => /^(sup_|res_|support_break|resistance_break)/.test(f)));
 export const SWING_FIELDS = new Set(["swing_high_pct", "swing_low_pct"]);
+export const CONSOLIDATION_FIELDS = new Set(["cons_bars", "cons_width_pct"]);
 // Divergence between price and RSI/MACD. (Fields that start with "div_" are dividends.)
 export const DIVERGENCE_FIELDS = new Set(Object.keys(FIELDS).filter(f => /^(osc|rsi|macd)_(bull|bear)_div$/.test(f)));
 export const QUICK_FIELDS = new Set(["price", "change_pct", "turnover"]);
@@ -72,6 +75,7 @@ export function uses(conds, sort, fields) {
 // A condition may carry `tf`: "" (the screen's timeframe), one timeframe ("1h"),
 // or several joined by "|" ("1d|1w"), which passes if it holds on any of them.
 export const ANY_TF = "15m|1h|4h|1d|1w";
+export const HIGH_TFS = "4h|1d|1w";
 export const tfsOf = (c, main) => (c.tf || main).split("|");
 
 export function neededTimeframes(conds, main) {
