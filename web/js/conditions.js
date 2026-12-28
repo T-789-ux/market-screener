@@ -53,6 +53,22 @@ export const CONSOLIDATION_FIELDS = new Set(["cons_bars", "cons_width_pct"]);
 export const DIVERGENCE_FIELDS = new Set(Object.keys(FIELDS).filter(f => /^(osc|rsi|macd)_(bull|bear)_div$/.test(f)));
 export const QUICK_FIELDS = new Set(["price", "change_pct", "turnover"]);
 
+// Categories shown in the page; each one has its own colour in style.css ([data-group]).
+export const GROUPS = {
+  price: "ราคา วอลุ่ม EMA", macd: "MACD", rsi: "RSI", diverge: "ไดเวอร์เจนซ์", swing: "สวิงไฮ / สวิงโล",
+  cons: "คอนโซลิเดชัน", trend: "เทรนไลน์", dividend: "ปันผล",
+};
+export function groupOf(field) {
+  if (DIVERGENCE_FIELDS.has(field)) return "diverge";
+  if (TRENDLINE_FIELDS.has(field)) return "trend";
+  if (SWING_FIELDS.has(field)) return "swing";
+  if (CONSOLIDATION_FIELDS.has(field)) return "cons";
+  if (field.startsWith("div_")) return "dividend";
+  if (field.startsWith("macd")) return "macd";
+  if (field.startsWith("rsi")) return "rsi";
+  return "price";
+}
+
 const OPS = { ">": (a, b) => a > b, ">=": (a, b) => a >= b, "<": (a, b) => a < b, "<=": (a, b) => a <= b, "=": (a, b) => a === b };
 
 function check(row, c) {

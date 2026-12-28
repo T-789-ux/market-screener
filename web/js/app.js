@@ -1,4 +1,4 @@
-import { ANY_TF, CONSOLIDATION_FIELDS, DIVERGENCE_FIELDS, FIELDS, HIGH_TFS, SWING_FIELDS, TRENDLINE_FIELDS, matchesMulti, matchesQuick, neededTimeframes, tfsOf, uses } from "./conditions.js";
+import { ANY_TF, CONSOLIDATION_FIELDS, DIVERGENCE_FIELDS, FIELDS, GROUPS, HIGH_TFS, SWING_FIELDS, TRENDLINE_FIELDS, groupOf, matchesMulti, matchesQuick, neededTimeframes, tfsOf, uses } from "./conditions.js";
 import * as crypto from "./crypto.js";
 import * as stocks from "./stocks.js";
 import { PRESETS } from "./presets.js";
@@ -78,7 +78,19 @@ function select(options, value) {
   if (value !== undefined) s.value = value;
   return s;
 }
-const fieldSelect = v => select(Object.entries(FIELDS), v);
+// Every field, listed under its category.
+function addFieldOptions(s) {
+  for (const [g, label] of Object.entries(GROUPS)) {
+    s.append(el("optgroup", { label }, Object.entries(FIELDS).filter(([k]) => groupOf(k) === g)
+      .map(([k, text]) => el("option", { value: k, textContent: text }))));
+  }
+  return s;
+}
+function fieldSelect(v) {
+  const s = addFieldOptions(el("select", { className: "field" }));
+  s.value = v;
+  return s;
+}
 
 function addCondition(c = { field: "macd", op: ">", value: 0 }) {
   const field = fieldSelect(c.field);
@@ -88,19 +100,24 @@ function addCondition(c = { field: "macd", op: ">", value: 0 }) {
   const other = fieldSelect(typeof c.value === "string" ? c.value : "macd_signal");
   const tf = select(TF_CHOICES, c.tf || "");
   tf.title = "ไทม์เฟรมของเงื่อนไขนี้";
+  const row = el("div", { className: "row cond" }), tag = el("span", { className: "tag" });
+  tf.classList.add("tf"); op.classList.add("op"); kind.classList.add("kind"); num.classList.add("val"); other.classList.add("val");
   const sync = () => {
+    row.dataset.group = groupOf(field.value);
+    tag.textContent = GROUPS[row.dataset.group];
     num.hidden = kind.value !== "num"; other.hidden = kind.value !== "field";
     tf.hidden = NO_TF(field.value); // price, change, turnover and dividends don't depend on the timeframe
   };
   kind.onchange = sync; field.onchange = sync; sync();
-  const row = el("div", { className: "row cond" });
-  row.append(tf, field, op, kind, num, other, el("button", { textContent: "✕", title: "ลบ", onclick: () => { row.remove(); syncQuick(); } }));
+  row.append(tag, tf, field, op, kind, num, other, el("button", { className: "del", textContent: "✕", title: "ลบ", onclick: () => { row.remove(); syncQuick(); } }));
   row.read = () => {
     const out = { field: field.value, op: op.value, value: kind.value === "num" ? Number(num.value) : other.value };
     if (tf.value && !NO_TF(field.value)) out.tf = tf.value;
     return out;
   };
-  $("conditions").append(row);
+  // Keep conditions of one category together.
+  const same = condRows().filter(r => r.dataset.group === row.dataset.group).pop();
+  if (same) same.after(row); else $("conditions").append(row);
 }
 
 // ---------- quick choices: MACD vs zero per timeframe, trendline timeframe and kind ----------
@@ -126,6 +143,13 @@ const CONS_TFS = [["4h", "4h"], ["1d", "1d"], ["1w", "1w"], [HIGH_TFS, "อั�
 const isCons = (c, tf) => c.field === "cons_bars" && c.op === ">=" && typeof c.value === "number" && (c.tf || $("interval").value) === tf;
 const isBreak = c => (c.field === "support_break" || c.field === "resistance_break") && c.op === "=" && c.value === 1 && !(c.tf || "").includes("|");
 
+// One timeframe's control in a quick row. On wide screens data-tf keeps each timeframe in its own column.
+function addCell(rowId, tf, children) {
+  const cell = el("label", { className: "cell" }, children);
+  cell.dataset.tf = tf.includes("|") ? "any" : tf;
+  $(rowId).querySelector(".cells").append(cell);
+}
+
 function buildQuick() {
   for (const tf of QUICK_TFS) {
     const s = select([["", "ไม่สนใจ"], ["<", "ใต้ศูนย์"], [">", "เหนือศูนย์"]]);
@@ -134,7 +158,7 @@ function buildQuick() {
       condRows().filter(r => isMacdZero(r.read(), tf)).forEach(r => r.remove());
       if (s.value) addCondition({ field: "macd", op: s.value, value: 0, tf });
     };
-    $("quick-macd").append(el("label", { textContent: tf + " " }, [s]));
+    addCell("quick-macd", tf, [tf, s]);
   }
   for (const tf of QUICK_TFS) {
     const b = el("input", { type: "checkbox", id: "q-align-" + tf });
@@ -142,7 +166,7 @@ function buildQuick() {
       condRows().filter(r => isAlign(r.read(), tf)).forEach(r => r.remove());
       if (b.checked) addCondition({ field: "macd_align", op: "=", value: 1, tf });
     };
-    $("quick-align").insertBefore(el("label", {}, [b, " " + tf]), $("quick-align").querySelector(".muted"));
+    addCell("quick-align", tf, [el("span", { className: "tick" }, [b, tf])]);
   }
   for (const tf of QUICK_TFS) {
     const op = select([["", "ไม่สนใจ"], ["<", "ต่ำกว่า"], [">", "สูงกว่า"]]);
@@ -155,7 +179,7 @@ function buildQuick() {
     };
     op.onchange = () => { if (op.value) num.value = RSI_DEFAULT[op.value]; apply(); };
     num.onchange = apply;
-    $("quick-rsi-level").append(el("label", { textContent: tf + " " }, [op, num]));
+    addCell("quick-rsi-level", tf, [tf, el("span", { className: "pair" }, [op, num])]);
   }
   for (const tf of QUICK_TFS) {
     const b = el("input", { type: "checkbox", id: "q-rsi-" + tf });
@@ -163,24 +187,23 @@ function buildQuick() {
       condRows().filter(r => isRsiBreak(r.read(), tf)).forEach(r => r.remove());
       if (b.checked) addCondition({ field: "rsi_res_break", op: "=", value: 1, tf });
     };
-    $("quick-rsi").insertBefore(el("label", {}, [b, " " + tf]), $("quick-rsi").querySelector(".muted"));
+    addCell("quick-rsi", tf, [el("span", { className: "tick" }, [b, tf])]);
   }
   for (const kind of SWING_KINDS) {
     for (const tf of SWING_TFS) {
-      const s = select([["", "ไม่สนใจ"], [">", "สูงกว่าก่อนหน้า"], ["<", "ต่ำกว่าก่อนหน้า"]]);
+      const s = select([["", "ไม่สนใจ"], [">", "สูงขึ้น"], ["<", "ต่ำลง"]]);
       s.id = `q-swing-${kind}-${tf}`;
       s.onchange = () => {
         condRows().filter(r => isSwing(r.read(), kind, tf)).forEach(r => r.remove());
         if (s.value) addCondition({ field: `swing_${kind}_pct`, op: s.value, value: 0, tf });
       };
-      const box = $("quick-swing-" + kind);
-      box.insertBefore(el("label", { textContent: tf + " " }, [s]), box.querySelector(".muted"));
+      addCell("quick-swing-" + kind, tf, [tf, s]);
     }
   }
   for (const [tf, label] of CONS_TFS) {
     const b = el("input", { type: "checkbox", id: "q-cons-" + tf });
     const num = el("input", { type: "number", id: "q-cons-n-" + tf, min: MIN_BARS, max: MAX_BARS, step: 1, value: CONS_DEFAULT });
-    const bars = el("span", { hidden: true }, [" ≥ ", num, " แท่ง"]);
+    const bars = el("span", { className: "bars", hidden: true }, ["≥ ", num, " แท่ง"]);
     const apply = () => {
       condRows().filter(r => isCons(r.read(), tf)).forEach(r => r.remove());
       num.value = Math.min(MAX_BARS, Math.max(MIN_BARS, Math.round(Number(num.value)) || CONS_DEFAULT));
@@ -188,7 +211,7 @@ function buildQuick() {
       if (b.checked) addCondition({ field: "cons_bars", op: ">=", value: Number(num.value), tf });
     };
     b.onchange = apply; num.onchange = apply;
-    $("quick-cons").insertBefore(el("label", {}, [b, " " + label, bars]), $("quick-cons").querySelector(".muted"));
+    addCell("quick-cons", tf, [el("span", { className: "tick" }, [b, label]), bars]);
   }
   for (const osc of DIV_OSCS) {
     for (const tf of DIV_TFS) {
@@ -198,8 +221,7 @@ function buildQuick() {
         condRows().filter(r => isDiv(r.read(), osc, tf)).forEach(r => r.remove());
         if (s.value) addCondition({ field: `${osc}_${s.value}_div`, op: "=", value: 1, tf });
       };
-      const box = $("quick-div-" + osc);
-      box.insertBefore(el("label", { textContent: (tf === ANY_TF ? "ไทม์เฟรมใดก็ได้" : tf) + " " }, [s]), box.querySelector(".muted"));
+      addCell("quick-div-" + osc, tf, [tf === ANY_TF ? "ไทม์เฟรมใดก็ได้" : tf, s]);
     }
   }
   for (const [k, label] of [["", "ไม่ขีด"], ...QUICK_TFS.map(tf => [tf, tf])]) $("tl-tf").append(el("option", { value: k, textContent: label }));
@@ -213,6 +235,51 @@ function buildQuick() {
   $("tl-tf").onchange = applyTl;
   $("tl-kind").onchange = applyTl;
   $("conditions").addEventListener("change", syncQuick);
+  $("quick").addEventListener("change", syncQuick); // runs after the control's own handler
+  $("toggle-groups").onclick = () => {
+    const open = groupEls().some(g => !g.open);
+    groupEls().forEach(g => { g.open = open; });
+  };
+  groupEls().forEach(g => g.addEventListener("toggle", syncToggle));
+}
+
+// ---------- category headers ----------
+const groupEls = () => [...document.querySelectorAll(".group")];
+const syncToggle = () => { $("toggle-groups").textContent = groupEls().some(g => !g.open) ? "เปิดทุกหมวด" : "ปิดทุกหมวด"; };
+
+// A condition in a few words, for the header of its category: "4h ใต้ศูนย์".
+function describe(c) {
+  const tf = c.tf || $("interval").value;
+  const at = text => `${(TF_CHOICES.find(([k]) => k === tf) || [, tf])[1]} ${text}`;
+  const yes = c.op === "=" && c.value === 1;
+  const up = c.op === ">", updown = c.value === 0 && (up || c.op === "<");
+  if (c.field === "macd" && updown) return at(up ? "เหนือศูนย์" : "ใต้ศูนย์");
+  if (c.field === "macd_align" && yes) return at("ตาม Signal");
+  if (c.field === "rsi_res_break" && yes) return at("ทะลุเส้นกด");
+  if (c.field === "support_break" && yes) return at("หลุดเทรนไลน์ขาขึ้น");
+  if (c.field === "resistance_break" && yes) return at("ทะลุเส้นกด");
+  if (SWING_FIELDS.has(c.field) && updown) return at((c.field === "swing_high_pct" ? "ไฮ" : "โล") + (up ? "สูงขึ้น" : "ต่ำลง"));
+  if (c.field === "cons_bars" && typeof c.value === "number") return at(`${c.op.replace(">=", "≥").replace("<=", "≤")} ${c.value} แท่ง`);
+  if (DIVERGENCE_FIELDS.has(c.field) && yes) {
+    const [osc, side] = c.field.split("_");
+    return at(`${side === "bull" ? "ขาขึ้น" : "ขาลง"} ${osc === "osc" ? "RSI หรือ MACD" : osc.toUpperCase()}`);
+  }
+  const short = f => FIELDS[f].replace(/ *[([].*$/, "");
+  return at(`${short(c.field)} ${c.op} ${typeof c.value === "string" ? short(c.value) : c.value}`);
+}
+
+// Show what is chosen in each category header, and mark the controls in use.
+function syncGroups(conds) {
+  for (const g of groupEls()) {
+    const texts = conds.filter(c => groupOf(c.field) === g.dataset.group).map(describe);
+    if (g.dataset.group === "trend" && $("tl-tf").value && !conds.some(isBreak)) texts.push(`${$("tl-tf").value} ขีดเส้น`);
+    g.classList.toggle("used", texts.length > 0);
+    g.querySelector(".chips").replaceChildren(...texts.map(t => el("span", { className: "chip", textContent: t })));
+  }
+  for (const cell of document.querySelectorAll("#quick .cell")) {
+    const control = cell.querySelector("select, input[type=checkbox]");
+    cell.classList.toggle("on", !control.disabled && (control.type === "checkbox" ? control.checked : control.value !== ""));
+  }
 }
 
 function syncQuick() {
@@ -253,6 +320,7 @@ function syncQuick() {
     $("tl-kind").value = "draw";
   }
   $("tl-kind").disabled = !$("tl-tf").value;
+  syncGroups(conds);
 }
 
 function setIntervals() {
@@ -277,6 +345,7 @@ function loadScreen(p) {
   p.conditions.forEach(addCondition);
   $("tl-tf").value = p.draw_tf || "";
   syncQuick();
+  groupEls().forEach(g => { g.open = g.classList.contains("used"); });
   $("name").value = p.id ? p.name : "";
   $("alert").checked = !!p.alert;
   $("delete").hidden = !p.id;
@@ -620,7 +689,7 @@ function showAlerts() {
 // ---------- start ----------
 for (const [k, m] of Object.entries(MARKETS)) $("market").append(el("option", { value: k, textContent: m.label }));
 buildQuick();
-for (const [k, label] of Object.entries(FIELDS)) $("sort").append(el("option", { value: k, textContent: label }));
+addFieldOptions($("sort"));
 // A link like #p3 (preset) or #s<id> (saved screen) opens that screen.
 const start = pick(location.hash.slice(1)) ? location.hash.slice(1) : "p0";
 loadSaved(start);
