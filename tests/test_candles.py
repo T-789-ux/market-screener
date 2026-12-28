@@ -1,6 +1,9 @@
+import asyncio
 import importlib.util
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import httpx
 
 spec = importlib.util.spec_from_file_location("build_candles", Path(__file__).parent.parent / "scripts" / "build_candles.py")
 bc = importlib.util.module_from_spec(spec)
@@ -47,3 +50,14 @@ def test_hourly_volume_comes_from_15m_bars():
            "15m": [[ts(2026, 12, 18, 10, m), 1, 2, 1, 1.5, 5] for m in (0, 15, 30, 45)]}
     out = bc.series(raw, "1h", ts(2026, 12, 19))
     assert [b[5] for b in out] == [20, 7]
+
+
+def test_a_stock_without_trades_is_skipped_not_an_error():
+    def reply(_):
+        return httpx.Response(200, json={"chart": {"result": [{"meta": {}, "indicators": {"quote": [{}]}}]}})
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+            return await bc.fetch(client, "MVP.BK", "15m")
+
+    assert asyncio.run(go()) is None

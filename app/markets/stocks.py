@@ -110,6 +110,8 @@ async def _candles(client, symbol: str, interval: str):
         return None
     q = res[0]["indicators"]["quote"][0]
     ts = res[0].get("timestamp") or []
+    if not q.get("open"):  # Yahoo sends an empty quote for a stock with no trades in the range
+        return None
     bars = [(t, o, h, lo, c, v or 0) for t, o, h, lo, c, v in zip(ts, q["open"], q["high"], q["low"], q["close"], q["volume"])
             if None not in (o, h, lo, c)]
     if interval == "4h":  # Yahoo has no 4h bars: join each 4 hourly bars
