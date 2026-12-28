@@ -16,28 +16,80 @@
         <label>ไทม์เฟรม <select id="interval"></select></label>
         <label>เรียงตาม <select id="sort"></select></label>
       </div>
-      <h2>เลือกเงื่อนไขเร็ว <span class="muted">· เลือกแล้วจะเพิ่มลงในรายการเงื่อนไขข้างล่างให้</span></h2>
-      <div class="row quick" id="quick-macd"><b>MACD เทียบศูนย์</b></div>
-      <div class="row quick" id="quick-align"><b>MACD เทียบ Signal</b>
-        <span class="muted">ติ๊กแล้ว: ถ้า MACD ใต้ศูนย์ต้องอยู่ใต้ Signal, ถ้าเหนือศูนย์ต้องอยู่เหนือ Signal</span></div>
-      <div class="row quick" id="quick-rsi-level"><b>RSI 14</b></div>
-      <div class="row quick" id="quick-rsi"><b>RSI ทะลุเส้นกด</b>
-        <span class="muted">ติ๊กแล้ว: RSI ต้องเพิ่งเบรกเส้นกดที่ลากผ่านยอด RSI อย่างน้อย 3 จุด (ภายใน 3 แท่งล่าสุด)</span></div>
-      <div class="row quick" id="quick-swing-high"><b>สวิงไฮล่าสุด</b></div>
-      <div class="row quick" id="quick-swing-low"><b>สวิงโลล่าสุด</b>
-        <span class="muted">เทียบกับสวิงก่อนหน้า · นับเป็นสวิงเมื่อเป็นจุดสูงสุด/ต่ำสุดเทียบกับ 3 แท่งก่อนและ 3 แท่งหลัง · ใช้ได้กับคริปโตและหุ้นไทย</span></div>
-      <div class="row quick" id="quick-cons"><b>คอนโซลิเดชัน</b>
-        <span class="muted">ติ๊กแล้วใส่จำนวนแท่งขั้นต่ำได้ (10 ถึง 200) · ราคาวิ่งออกข้างในกรอบจนถึงแท่งล่าสุด แตะขอบบนและขอบล่างสลับกันอย่างน้อยข้างละ 2 รอบ และยังไม่หลุดกรอบ · ติ๊กหลายไทม์เฟรม = ต้องเกิดพร้อมกันทุกอัน · ใช้ได้กับคริปโตและหุ้นไทย</span></div>
-      <div class="row quick" id="quick-div-osc"><b>ไดเวอร์เจนซ์ RSI หรือ MACD</b></div>
-      <div class="row quick" id="quick-div-rsi"><b>ไดเวอร์เจนซ์ RSI</b></div>
-      <div class="row quick" id="quick-div-macd"><b>ไดเวอร์เจนซ์ MACD</b>
-        <span class="muted">เทียบชุดล่าสุดที่จบแล้วกับชุดก่อนหน้า · ขาขึ้น: ราคาทำโลต่ำลงแต่โลของ RSI/MACD สูงขึ้น · ขาลง: ราคาทำไฮสูงขึ้นแต่ไฮของ RSI/MACD ต่ำลง · 1 ชุดของ MACD = กลุ่มแท่ง Histogram ฝั่งเดียวกัน จบเมื่อตัด Signal · 1 ชุดของ RSI = คลื่นลงหรือขึ้น 1 ลูก จบเมื่อ RSI กลับตัว 10 จุด · ใช้ได้กับคริปโตและหุ้นไทย</span></div>
-      <div class="row quick"><b>เทรนไลน์</b>
-        <label>ไทม์เฟรม <select id="tl-tf"></select></label>
-        <label>แบบ <select id="tl-kind"></select></label>
-        <span class="muted">กราฟจะเปิดที่ไทม์เฟรมนี้และขีดเทรนไลน์ขาขึ้นกับเส้นกดล่าสุดให้</span>
+      <div class="quick-head"><h2>เลือกเงื่อนไขตามหมวด</h2><button id="toggle-groups" type="button">เปิดทุกหมวด</button></div>
+      <div id="quick">
+        <details class="group" data-group="macd">
+          <summary><span class="group-name">MACD</span><span class="group-info muted">เทียบเส้นศูนย์และเส้น Signal</span><span class="chips"></span></summary>
+          <div class="group-body">
+            <div class="quick" id="quick-macd"><b>เทียบศูนย์</b><div class="cells"></div></div>
+            <div class="quick" id="quick-align"><b>เทียบ Signal</b><div class="cells"></div></div>
+            <details class="help"><summary>เงื่อนไขนี้นับอย่างไร</summary><ul>
+              <li>เทียบ Signal: ถ้า MACD ใต้ศูนย์ต้องอยู่ใต้ Signal ถ้าเหนือศูนย์ต้องอยู่เหนือ Signal</li>
+            </ul></details>
+          </div>
+        </details>
+        <details class="group" data-group="rsi">
+          <summary><span class="group-name">RSI</span><span class="group-info muted">ระดับ RSI 14 และการทะลุเส้นกด</span><span class="chips"></span></summary>
+          <div class="group-body">
+            <div class="quick" id="quick-rsi-level"><b>ระดับ RSI 14</b><div class="cells"></div></div>
+            <div class="quick" id="quick-rsi"><b>ทะลุเส้นกด</b><div class="cells"></div></div>
+            <details class="help"><summary>เงื่อนไขนี้นับอย่างไร</summary><ul>
+              <li>ทะลุเส้นกด: RSI เพิ่งเบรกเส้นกดที่ลากผ่านยอด RSI อย่างน้อย 3 จุด ภายใน 3 แท่งล่าสุด</li>
+              <li>ทะลุเส้นกดใช้ได้กับคริปโตและหุ้นไทย ส่วนระดับ RSI 14 ใช้ได้ทุกตลาด</li>
+            </ul></details>
+          </div>
+        </details>
+        <details class="group" data-group="diverge">
+          <summary><span class="group-name">ไดเวอร์เจนซ์</span><span class="group-info muted">ราคากับ RSI หรือ MACD สวนทางกัน</span><span class="chips"></span></summary>
+          <div class="group-body">
+            <div class="quick" id="quick-div-osc"><b>RSI หรือ MACD</b><div class="cells"></div></div>
+            <div class="quick" id="quick-div-rsi"><b>RSI</b><div class="cells"></div></div>
+            <div class="quick" id="quick-div-macd"><b>MACD</b><div class="cells"></div></div>
+            <details class="help"><summary>เงื่อนไขนี้นับอย่างไร</summary><ul>
+              <li>ขาขึ้น: ราคาทำโลต่ำลง แต่โลของ RSI/MACD สูงขึ้น</li>
+              <li>ขาลง: ราคาทำไฮสูงขึ้น แต่ไฮของ RSI/MACD ต่ำลง</li>
+              <li>เทียบชุดล่าสุดที่จบแล้วกับชุดก่อนหน้า</li>
+              <li>1 ชุดของ MACD คือกลุ่มแท่ง Histogram ฝั่งเดียวกัน จบเมื่อตัด Signal</li>
+              <li>1 ชุดของ RSI คือคลื่นลงหรือขึ้น 1 ลูก จบเมื่อ RSI กลับตัว 10 จุด</li>
+              <li>ใช้ได้กับคริปโตและหุ้นไทย</li>
+            </ul></details>
+          </div>
+        </details>
+        <details class="group" data-group="swing">
+          <summary><span class="group-name">สวิงไฮ / สวิงโล</span><span class="group-info muted">จุดสูงสุดและต่ำสุดล่าสุดเทียบกับครั้งก่อน</span><span class="chips"></span></summary>
+          <div class="group-body">
+            <div class="quick" id="quick-swing-high"><b>สวิงไฮล่าสุด</b><div class="cells"></div></div>
+            <div class="quick" id="quick-swing-low"><b>สวิงโลล่าสุด</b><div class="cells"></div></div>
+            <details class="help"><summary>เงื่อนไขนี้นับอย่างไร</summary><ul>
+              <li>นับเป็นสวิงเมื่อเป็นจุดสูงสุดหรือต่ำสุดเทียบกับ 3 แท่งก่อนและ 3 แท่งหลัง</li>
+              <li>ใช้ได้กับคริปโตและหุ้นไทย</li>
+            </ul></details>
+          </div>
+        </details>
+        <details class="group" data-group="cons">
+          <summary><span class="group-name">คอนโซลิเดชัน</span><span class="group-info muted">ราคาวิ่งออกข้างในกรอบ</span><span class="chips"></span></summary>
+          <div class="group-body">
+            <div class="quick" id="quick-cons"><b>จำนวนแท่งขั้นต่ำ</b><div class="cells"></div></div>
+            <details class="help"><summary>เงื่อนไขนี้นับอย่างไร</summary><ul>
+              <li>ใส่จำนวนแท่งขั้นต่ำได้ 10 ถึง 200</li>
+              <li>ราคาวิ่งในกรอบจนถึงแท่งล่าสุด แตะขอบบนและขอบล่างสลับกันอย่างน้อยข้างละ 2 รอบ และยังไม่หลุดกรอบ</li>
+              <li>ติ๊กหลายไทม์เฟรม = ต้องเกิดพร้อมกันทุกอัน</li>
+              <li>ใช้ได้กับคริปโตและหุ้นไทย</li>
+            </ul></details>
+          </div>
+        </details>
+        <details class="group" data-group="trend">
+          <summary><span class="group-name">เทรนไลน์</span><span class="group-info muted">ขีดเส้นบนกราฟ หรือกรองตัวที่เบรกเส้น</span><span class="chips"></span></summary>
+          <div class="group-body">
+            <div class="quick"><b>เส้นบนกราฟ</b><div class="cells wide">
+              <label class="cell">ไทม์เฟรม <select id="tl-tf"></select></label>
+              <label class="cell">แบบ <select id="tl-kind"></select></label>
+            </div></div>
+            <p class="muted">กราฟจะเปิดที่ไทม์เฟรมนี้และขีดเทรนไลน์ขาขึ้นกับเส้นกดล่าสุดให้</p>
+          </div>
+        </details>
       </div>
-      <h2>เงื่อนไข (ต้องผ่านทุกข้อ)</h2>
+      <h2>เงื่อนไขที่ใช้สแกน (ต้องผ่านทุกข้อ)</h2>
       <div id="conditions"></div>
       <div class="row">
         <button id="add">+ เพิ่มเงื่อนไข</button>

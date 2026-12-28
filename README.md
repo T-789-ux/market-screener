@@ -28,21 +28,28 @@ together with that data. Yahoo has no 4h bars, so Thai 4h bars are joined from h
 
 TradingView and Yahoo endpoints are unofficial: fine for personal use, but they may change without notice.
 
+## Condition categories
+
+Conditions are grouped into categories, each with its own colour: MACD, RSI, divergence, swing high / low, consolidation
+and trendlines, plus price / volume / EMA and dividends in the condition list. The quick choices are one collapsible
+section per category; its header shows what is chosen, and the categories a screen uses open when it is loaded.
+`GROUPS` and `groupOf` in `web/js/conditions.js` decide a field's category, and `[data-group]` in `web/style.css` its colour.
+
 ## Conditions on several timeframes
 
 Each condition has its own timeframe box: the screen's main timeframe, one timeframe (for example `1h`),
 or "1d หรือ 1w", which passes if the condition holds on either one. For example, the first preset is
 "MACD < 0 on 1d" and "broke an uptrend line on 1h".
 
-"MACD เทียบ Signal" (`macd_align = 1`) passes when the MACD line sits on the same side of its signal line as
+"เทียบ Signal" under MACD (`macd_align = 1`) passes when the MACD line sits on the same side of its signal line as
 it does of zero: below zero it must also be below the signal line, above zero it must also be above it.
 Tick it per timeframe in the quick choices; the "MACD 4H และ 1D ใต้ศูนย์" presets use it on 4h and 1d.
 
-"RSI ทะลุเส้นกด" (`rsi_res_break = 1`) draws a downtrend line over RSI 14 swing highs (at least 3 touches,
+"ทะลุเส้นกด" under RSI (`rsi_res_break = 1`) draws a downtrend line over RSI 14 swing highs (at least 3 touches,
 last 120 bars) and passes when RSI closes above it within the last 3 bars. It is worked out from candles, so it
 covers crypto and Thai stocks. Every chart now has an RSI pane with that line (solid once broken, dashed before).
 
-The "RSI 14" quick row sets an RSI level per timeframe: "ต่ำกว่า" (default 30) or "สูงกว่า" (default 70), and the
+The "ระดับ RSI 14" quick row sets an RSI level per timeframe: "ต่ำกว่า" (default 30) or "สูงกว่า" (default 70), and the
 number can be changed. It writes an ordinary `rsi14 < 30` condition with that timeframe into the list.
 
 "สวิงไฮล่าสุด" and "สวิงโลล่าสุด" compare the latest swing with the previous one of the same kind, per timeframe

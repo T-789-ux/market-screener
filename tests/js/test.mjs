@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { ema, macd, macdAlign, rsi, volumeRatio } from "../../web/js/indicators.js";
 import { findBreak, rsiTrendFields } from "../../web/js/trendlines.js";
-import { matches } from "../../web/js/conditions.js";
+import { FIELDS, GROUPS, groupOf, matches } from "../../web/js/conditions.js";
 
 test("ema seeds with the simple average", () => {
   assert.deepEqual(ema([1, 2, 3, 4], 3), [null, null, 2, 3]);
@@ -239,4 +239,13 @@ test("consolidation is a sideways box that price has not left", () => {
   assert.equal(fields([...climb, ...range.slice(0, 10)]).cons_bars, null);   // too short
   assert.equal(fields([...climb, ...Array(60).fill(100)]).cons_bars, null);  // flat but only two edge visits
   assert.equal(findConsolidation(Array(60).fill(5), Array(60).fill(5), Array(60).fill(5)), null); // no trading at all
+});
+
+test("every field belongs to a category, and no category is empty", () => {
+  assert.deepEqual(new Set(Object.keys(FIELDS).map(groupOf)), new Set(Object.keys(GROUPS)));
+  assert.equal(groupOf("macd_bull_div"), "diverge"); // not MACD
+  assert.equal(groupOf("rsi_res_break"), "rsi");     // not a price trendline
+  assert.equal(groupOf("res_touches"), "trend");
+  assert.equal(groupOf("div_yield"), "dividend");    // not divergence
+  assert.equal(groupOf("ema200"), "price");
 });
