@@ -56,6 +56,7 @@ td.xd-days { text-align: left; white-space: normal; }
 [data-group=swing] { --g: #fb923c; }
 [data-group=cons] { --g: #facc15; }
 [data-group=trend] { --g: #f87171; }
+[data-group=rr] { --g: #f472b6; }
 [data-group=dividend] { --g: #a3e635; }
 
 .quick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 0 8px; }
