@@ -30,8 +30,8 @@ TradingView and Yahoo endpoints are unofficial: fine for personal use, but they 
 
 ## Condition categories
 
-Conditions are grouped into categories, each with its own colour: MACD, RSI, divergence, swing high / low, consolidation
-and trendlines, plus price / volume / EMA and dividends in the condition list. The quick choices are one collapsible
+Conditions are grouped into categories, each with its own colour: MACD, RSI, divergence, swing high / low, consolidation,
+trendlines and risk/reward, plus price / volume / EMA and dividends in the condition list. The quick choices are one collapsible
 section per category; its header shows what is chosen, and the categories a screen uses open when it is loaded.
 `GROUPS` and `groupOf` in `web/js/conditions.js` decide a field's category, and `[data-group]` in `web/style.css` its colour.
 
@@ -75,6 +75,13 @@ bottom quarter at least four times taking turns, and the last close is still ins
 (`web/js/consolidation.js`). `cons_bars` is its length, so `cons_bars <= 50` sets a maximum, and `cons_width_pct`
 is its height in percent, for example `cons_width_pct < 10`. The chart draws the top and bottom edge. Crypto and Thai stocks only.
 
+"RR ความคุ้มค่า" (`rr_long >= 2`, `rr_short >= 2`) finds trades whose target is at least that many times further away than
+their stop; the minimum is typed in per timeframe (default 2). Entry is the latest price. For a buy, the stop is the latest
+swing low, which must still hold, moved out to one ATR 14 if it is closer than that; the target is the latest swing high
+above price. Without one (price at a new high), or when the candles stopped updating, there is no RR. A sell is the same upside down (`web/js/riskreward.js`).
+`rr_long_stop`, `rr_long_target` and `rr_long_risk_pct` (distance to the stop in percent, for example `<= 5`) can be used too.
+The chart draws entry, stop and target. RR says nothing about the odds of winning and leaves out fees. Crypto and Thai stocks only.
+
 ## Charts
 
 Click a result to see its chart: candles, EMA 50 (orange), EMA 200 (purple), the trendline that broke
@@ -109,7 +116,7 @@ The same workflow also runs on a schedule and can be started by hand from the Ac
 
 - `web/` – the site: `index.html`, `style.css`, `js/`
   - `js/crypto.js`, `js/stocks.js` – data
-  - `js/bars.js`, `js/indicators.js`, `js/trendlines.js`, `js/swings.js`, `js/divergence.js`, `js/consolidation.js`, `js/conditions.js` – calculations
+  - `js/bars.js`, `js/indicators.js`, `js/trendlines.js`, `js/swings.js`, `js/divergence.js`, `js/consolidation.js`, `js/riskreward.js`, `js/conditions.js` – calculations
   - `js/presets.js`, `js/store.js`, `js/app.js` – presets, saved screens, page logic
 - `scripts/build_candles.py` – the Thai candle job; `scripts/build_trendlines.py`, `app/` – the US trendline job (Python)
 - `tests/` – Python tests (`pytest`) and JS tests (`node --test tests/js/test.mjs`)

@@ -1,4 +1,4 @@
-import { ANY_TF, CONSOLIDATION_FIELDS, DIVERGENCE_FIELDS, FIELDS, GROUPS, HIGH_TFS, SWING_FIELDS, TRENDLINE_FIELDS, groupOf, matchesMulti, matchesQuick, neededTimeframes, tfsOf, uses } from "./conditions.js";
+import { ANY_TF, CONSOLIDATION_FIELDS, DIVERGENCE_FIELDS, FIELDS, GROUPS, HIGH_TFS, RR_FIELDS, SWING_FIELDS, TRENDLINE_FIELDS, groupOf, matchesMulti, matchesQuick, neededTimeframes, tfsOf, uses } from "./conditions.js";
 import * as crypto from "./crypto.js";
 import * as stocks from "./stocks.js";
 import { PRESETS } from "./presets.js";
@@ -56,6 +56,7 @@ export async function runScreen(s, onProgress = () => {}) {
     symbols = Object.keys(data[main]);
     if (uses(conds, s.sort, SWING_FIELDS)) notes.push("เงื่อนไขสวิงไฮ/สวิงโลใช้ได้เฉพาะคริปโตและหุ้นไทย หุ้นอเมริกายังไม่มีข้อมูลนี้");
     if (uses(conds, s.sort, CONSOLIDATION_FIELDS)) notes.push("เงื่อนไขคอนโซลิเดชันใช้ได้เฉพาะคริปโตและหุ้นไทย หุ้นอเมริกายังไม่มีข้อมูลนี้");
+    if (uses(conds, s.sort, RR_FIELDS)) notes.push("เงื่อนไข RR ใช้ได้เฉพาะคริปโตและหุ้นไทย หุ้นอเมริกายังไม่มีข้อมูลนี้");
     if (uses(conds, s.sort, DIVERGENCE_FIELDS)) notes.push("เงื่อนไขไดเวอร์เจนซ์ใช้ได้เฉพาะคริปโตและหุ้นไทย หุ้นอเมริกายังไม่มีข้อมูลนี้");
   }
   const hits = symbols.map(sym => ({ symbol: sym, byTf: byTfOf(data, sym) }))
@@ -141,6 +142,9 @@ const isDiv = (c, osc, tf) => (c.field === `${osc}_bull_div` || c.field === `${o
 const CONS_DEFAULT = 20;
 const CONS_TFS = [["4h", "4h"], ["1d", "1d"], ["1w", "1w"], [HIGH_TFS, "อันใดอันหนึ่ง"]];
 const isCons = (c, tf) => c.field === "cons_bars" && c.op === ">=" && typeof c.value === "number" && (c.tf || $("interval").value) === tf;
+// Risk/reward of at least N: "rr_long >= N" (buy) or "rr_short >= N" (sell), the number can be changed.
+const RR_DEFAULT = 2, RR_TFS = [...QUICK_TFS, ANY_TF];
+const isRr = (c, tf) => (c.field === "rr_long" || c.field === "rr_short") && c.op === ">=" && typeof c.value === "number" && (c.tf || $("interval").value) === tf;
 const isBreak = c => (c.field === "support_break" || c.field === "resistance_break") && c.op === "=" && c.value === 1 && !(c.tf || "").includes("|");
 
 // One timeframe's control in a quick row. On wide screens data-tf keeps each timeframe in its own column.
@@ -213,6 +217,19 @@ function buildQuick() {
     b.onchange = apply; num.onchange = apply;
     addCell("quick-cons", tf, [el("span", { className: "tick" }, [b, label]), bars]);
   }
+  for (const tf of RR_TFS) {
+    const side = select([["", "ไม่สนใจ"], ["rr_long", "ซื้อ"], ["rr_short", "ขาย"]]);
+    side.id = "q-rr-" + tf;
+    const num = el("input", { type: "number", id: "q-rr-v-" + tf, min: 0.1, step: "any", value: RR_DEFAULT, hidden: true, title: "RR ขั้นต่ำ" });
+    const apply = () => {
+      condRows().filter(r => isRr(r.read(), tf)).forEach(r => r.remove());
+      if (!(Number(num.value) > 0)) num.value = RR_DEFAULT;
+      num.hidden = !side.value;
+      if (side.value) addCondition({ field: side.value, op: ">=", value: Number(num.value), tf });
+    };
+    side.onchange = apply; num.onchange = apply;
+    addCell("quick-rr", tf, [tf === ANY_TF ? "ไทม์เฟรมใดก็ได้" : tf, el("span", { className: "pair" }, [side, num])]);
+  }
   for (const osc of DIV_OSCS) {
     for (const tf of DIV_TFS) {
       const s = select([["", "ไม่สนใจ"], ["bull", "ขาขึ้น"], ["bear", "ขาลง"]]);
@@ -260,6 +277,8 @@ function describe(c) {
   if (c.field === "resistance_break" && yes) return at("ทะลุเส้นกด");
   if (SWING_FIELDS.has(c.field) && updown) return at((c.field === "swing_high_pct" ? "ไฮ" : "โล") + (up ? "สูงขึ้น" : "ต่ำลง"));
   if (c.field === "cons_bars" && typeof c.value === "number") return at(`${c.op.replace(">=", "≥").replace("<=", "≤")} ${c.value} แท่ง`);
+  if ((c.field === "rr_long" || c.field === "rr_short") && typeof c.value === "number")
+    return at(`${c.field === "rr_long" ? "ซื้อ" : "ขาย"} RR ${c.op.replace(">=", "≥").replace("<=", "≤")} ${c.value}`);
   if (DIVERGENCE_FIELDS.has(c.field) && yes) {
     const [osc, side] = c.field.split("_");
     return at(`${side === "bull" ? "ขาขึ้น" : "ขาลง"} ${osc === "osc" ? "RSI หรือ MACD" : osc.toUpperCase()}`);
@@ -312,6 +331,12 @@ function syncQuick() {
       $(`q-div-${osc}-${tf}`).value = c ? c.field.split("_")[1] : "";
     }
   }
+  for (const tf of RR_TFS) {
+    const c = conds.find(x => isRr(x, tf)), num = $("q-rr-v-" + tf);
+    $("q-rr-" + tf).value = c ? c.field : "";
+    num.hidden = !c;
+    if (c) num.value = c.value;
+  }
   const b = conds.find(isBreak);
   if (b) {
     $("tl-tf").value = b.tf || $("interval").value;
@@ -355,6 +380,7 @@ function fmt(v, col) {
   if (v == null) return "–";
   if (DIVERGENCE_FIELDS.has(col)) return v ? "✓" : "–";
   if (typeof v !== "number") return v;
+  if (col === "rr_long" || col === "rr_short") return v.toFixed(2);
   if (Number.isInteger(v) && Math.abs(v) < 1000) return String(v);
   if (col === "turnover") return v >= 1e6 ? (v / 1e6).toFixed(2) + " ล้าน" : v.toFixed(0);
   if (col.endsWith("_pct") || col === "rsi14" || col.endsWith("_vol") || col === "volume_ratio") return v.toFixed(2);
@@ -372,6 +398,8 @@ function columns(s) {
     for (const tf of tfsOf(c, main)) {
       add(c.field, tf);
       if (c.field === "cons_bars") add("cons_width_pct", tf);
+      // Stop, target and risk; with several timeframes in one condition the chart shows them instead.
+      if ((c.field === "rr_long" || c.field === "rr_short") && tfsOf(c, main).length === 1) for (const k of ["stop", "target", "risk_pct"]) add(`${c.field}_${k}`, tf);
       if (typeof c.value === "string") add(c.value, tf);
     }
   }
@@ -481,6 +509,21 @@ function consBox(s, tf, row) {
            label: ` · กรอบคอนโซลิเดชัน ${row.cons_bars} แท่ง กว้าง ${row.cons_width_pct.toFixed(1)}%` };
 }
 
+// Entry, stop and target of the screen's risk/reward conditions on timeframe tf. With a buy and a sell condition, both are drawn.
+function rrLines(s, tf, row) {
+  const fields = s.conditions.filter(c => tfsOf(c, s.interval).includes(tf)).flatMap(c => [c.field, c.value]).filter(f => typeof f === "string");
+  const out = { lines: [], label: "", from: null };
+  for (const [side, name] of [["long", "ซื้อ"], ["short", "ขาย"]]) {
+    const r = row[`_rr_${side}`];
+    if (!r || !fields.some(f => f.startsWith(`rr_${side}`))) continue;
+    const flat = (t0, v, color, title) => ({ t0, v0: v, t1: r.t1, v1: v, color, title });
+    out.lines.push(flat(r.t_target, r.target, "#22c55e", "เป้าหมาย"), flat(r.t_stop, r.entry, "#e6e8ee", "จุดเข้า" + name), flat(r.t_stop, r.stop, "#ef4444", "ตัดขาดทุน"));
+    out.label += ` · RR ฝั่ง${name} ${r.rr.toFixed(2)} (เข้า ${fmt(r.entry, "price")} ตัดขาดทุน ${fmt(r.stop, "price")} เป้าหมาย ${fmt(r.target, "price")})`;
+    out.from ??= r.t_stop;
+  }
+  return out;
+}
+
 async function showChart(hit, s, scroll = true) {
   const panel = $("chart-panel");
   panel.hidden = false;
@@ -496,14 +539,16 @@ async function showChart(hit, s, scroll = true) {
   const swingTf = s.conditions.filter(c => SWING_FIELDS.has(c.field)).flatMap(c => tfsOf(c, s.interval))[0];
   const divTf = tfs.find(tf => hit.byTf[tf] && wantedDivs(s, tf, hit.byTf[tf]).length);
   const consTf = tfs.find(tf => hit.byTf[tf] && consBox(s, tf, hit.byTf[tf]).lines.length);
-  let current = s.draw_tf || tlTf || rsiTf || divTf || consTf || swingTf || tfs[0];
+  const rrTf = s.conditions.filter(c => RR_FIELDS.has(c.field))
+    .flatMap(c => tfsOf(c, s.interval).filter(tf => hit.byTf[tf] && matchesMulti(hit.byTf, [{ ...c, tf }], tf)))[0];
+  let current = s.draw_tf || rrTf || tlTf || rsiTf || divTf || consTf || swingTf || tfs[0];
   const draw = async tf => {
     current = tf;
     [...tabs.children].forEach(b => b.classList.toggle("active", b.dataset.tf === tf));
     const box = $("chart");
     box.innerHTML = `<p class="muted">กำลังโหลดกราฟ ${hit.symbol} ${tf}…</p>`;
     try {
-      let bars, sup = null, res = null, swings = { lines: [], marks: [] }, divs = [], cons = { lines: [], label: "" };
+      let bars, sup = null, res = null, swings = { lines: [], marks: [] }, divs = [], cons = { lines: [], label: "" }, rr = { lines: [], label: "", from: null };
       if (s.market === "crypto" || s.market === "th") {
         bars = s.market === "crypto" ? crypto.closedBars(await crypto.candles(hit.byTf[s.interval]._pair, tf))
                                      : await stocks.th.bars(hit.symbol, tf);
@@ -513,6 +558,7 @@ async function showChart(hit, s, scroll = true) {
         swings = swingMarks(s, tf, r);
         divs = wantedDivs(s, tf, r);
         cons = consBox(s, tf, r);
+        rr = rrLines(s, tf, r);
         if (!(tf in hit.byTf)) { // timeframe not loaded during the scan: work the lines out now
           const { trendlineFields } = await import("./trendlines.js");
           const f = trendlineFields(bars.map(b => b.h), bars.map(b => b.l), bars.map(b => b.c), bars.map(b => b.v), bars.map(b => b.t));
@@ -539,14 +585,14 @@ async function showChart(hit, s, scroll = true) {
         if (res && want.has("res")) lines.push({ ...res, ...LINE_STYLE.res, title: LINE_STYLE.res.broke + LINE_STYLE.res.title });
       }
       const label = (lines.length ? " · " + lines.map(l => l.title).join(", ") : (tf === s.draw_tf ? " · ยังไม่พบเทรนไลน์ที่ชัดเจน" : ""))
-        + swings.lines.map(l => " · " + l.title).join("") + divs.map(d => " · " + d.title).join("") + cons.label;
+        + swings.lines.map(l => " · " + l.title).join("") + divs.map(d => " · " + d.title).join("") + cons.label + rr.label;
       let markers = [], xdNote = "";
       if (s.market === "th") {
         const dv = await stocks.dividends();
         const d = dv && dv.symbols[hit.symbol];
         if (d) { markers = d.recent.map(x => ({ date: x.date, text: `XD ${x.amount}` })); xdNote = " · ลูกศรเหลือง = วันขึ้น XD"; }
       }
-      drawChart(box, bars, [...lines, ...swings.lines, ...cons.lines], `${hit.symbol} ${tf} · เส้นส้ม EMA 50 · เส้นม่วง EMA 200${label}${xdNote}`, markers, swings.marks, divs, cons.lines[0]?.t0);
+      drawChart(box, bars, [...lines, ...swings.lines, ...cons.lines, ...rr.lines], `${hit.symbol} ${tf} · เส้นส้ม EMA 50 · เส้นม่วง EMA 200${label}${xdNote}`, markers, swings.marks, divs, cons.lines[0]?.t0 ?? rr.from);
     } catch (e) {
       box.innerHTML = `<p class="muted">โหลดกราฟไม่สำเร็จ: ${e.message}</p>`;
     }

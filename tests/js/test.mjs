@@ -241,6 +241,52 @@ test("consolidation is a sideways box that price has not left", () => {
   assert.equal(findConsolidation(Array(60).fill(5), Array(60).fill(5), Array(60).fill(5)), null); // no trading at all
 });
 
+import { longSetup, riskRewardFields, shortSetup } from "../../web/js/riskreward.js";
+
+test("risk/reward from the latest swing low to the latest swing high above price", () => {
+  const closesOf = ({ highs }) => highs.map(h => h - 1);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+  // Swing highs 141 and 131, swing low 104; price is now 110.
+  const a = legs([120, 140, 115, 130, 105, 110]), c = closesOf(a);
+  const s = longSetup(a.highs, a.lows, c, 113);
+  assert.deepEqual([s.stop, s.target, s.stop_i, s.target_i], [104, 131, 20, 15]);
+  near(s.rr, 18 / 9);
+  assert.equal(longSetup(a.highs, a.lows, c, 135).target, 141);   // already past 131: the high before it
+  assert.equal(longSetup(a.highs, a.lows, c, 150), null);         // above every swing high
+  assert.equal(longSetup(a.highs, a.lows, c, 103), null);         // already below the stop
+  const tight = longSetup(a.highs, a.lows, c, 105);               // 1 from the swing low, less than one bar's usual move
+  assert.ok(tight.stop < 104 && tight.rr < 26);
+  assert.equal(longSetup([...a.highs, 108], [...a.lows, 103], [...c, 107], 107), null); // swing low broken since
+  // Upside down gives the same setup for a sell.
+  const flip = v => 300 - v, m = shortSetup(a.lows.map(flip), a.highs.map(flip), c.map(flip), flip(113));
+  assert.deepEqual([m.entry, m.stop, m.target], [187, 196, 169]);
+  near(m.rr, 2);
+  const f = riskRewardFields(a.highs, a.lows, c, 113, a.times);
+  near(f.rr_long, 2); near(f.rr_long_risk_pct, 9 / 113 * 100);
+  assert.deepEqual([f.rr_long_stop, f.rr_long_target, f._rr_long.t_stop], [104, 131, 20]);
+  assert.equal(riskRewardFields(Array(60).fill(5), Array(60).fill(5), Array(60).fill(5), 5, Array(60).fill(0)).rr_long, null); // no trading
+});
+
+test("risk/reward is worked out at the latest price, not the last close", () => {
+  const kl = JSON.parse(readFileSync(new URL("./btc_1h.json", import.meta.url)));
+  const bars = kl.map(k => ({ t: k[0] / 1000, o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
+  const last = bars.at(-1).c;
+  const now = (bars.at(-1).t + 5400) * 1000;
+  let found = 0;
+  for (const price of [last, last * 1.001, last * 0.999]) {
+    const r = barRow({ symbol: "BTC", price }, bars, now);
+    const old = barRow({ symbol: "BTC", price }, bars, now + 30 * 86400_000); // candles stopped a month ago
+    assert.deepEqual([old.rr_long, old.rr_short], [null, null]);
+    for (const [side, dir] of [["long", 1], ["short", -1]]) {
+      if (r[`rr_${side}`] === null) continue;
+      found++;
+      assert.equal(r[`_rr_${side}`].entry, price);
+      assert.ok((r[`rr_${side}_target`] - price) * dir > 0 && (price - r[`rr_${side}_stop`]) * dir > 0);
+    }
+  }
+  assert.ok(found > 0);
+});
+
 test("every field belongs to a category, and no category is empty", () => {
   assert.deepEqual(new Set(Object.keys(FIELDS).map(groupOf)), new Set(Object.keys(GROUPS)));
   assert.equal(groupOf("macd_bull_div"), "diverge"); // not MACD

@@ -2,11 +2,19 @@
 import { consolidationFields } from "./consolidation.js";
 import { divergenceFields } from "./divergence.js";
 import { ema, macd, macdAlign, rsi, volumeRatio } from "./indicators.js";
+import { riskRewardFields } from "./riskreward.js";
 import { swingFields } from "./swings.js";
 import { rsiTrendFields, trendlineFields } from "./trendlines.js";
 
+// Candles that stopped updating: Yahoo sometimes has none for a stock for months. A live price can't be compared with
+// their swings. Ten days leaves room for long holidays.
+function isStale(times, now) {
+  const n = times.length - 1, step = Math.min(times[n] - times[n - 1], times[n - 1] - times[n - 2]);
+  return now / 1000 - times[n] > 2 * step + 10 * 86400;
+}
+
 // bars: [{t, o, h, l, c, v}], oldest first, closed bars only.
-export function barRow(row, bars) {
+export function barRow(row, bars, now = Date.now()) {
   const highs = bars.map(b => b.h), lows = bars.map(b => b.l), closes = bars.map(b => b.c), vols = bars.map(b => b.v);
   if (closes.length < 35) return row;
   const [m, s, h] = macd(closes);
@@ -26,6 +34,7 @@ export function barRow(row, bars) {
     ...swingFields(highs, lows, times),
     ...divergenceFields(highs, lows, r, m, h, times),
     ...consolidationFields(highs, lows, closes, times),
+    ...riskRewardFields(highs, lows, closes, isStale(times, now) ? null : row.price ?? last, times), // entry at the latest price
   };
 }
 

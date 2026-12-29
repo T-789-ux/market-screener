@@ -46,9 +46,17 @@ for (const [k, l] of [["sup", "เทรนไลน์ขาขึ้น"], ["r
   FIELDS[`${k}_bars_since`] = `${l}: ทะลุมาแล้วกี่แท่ง`;
 }
 
+for (const [k, l] of [["long", "ซื้อ (Long)"], ["short", "ขาย (Short)"]]) {
+  FIELDS[`rr_${k}`] = `RR ฝั่ง${l} (เท่า) [คริปโต/หุ้นไทย]`;
+  FIELDS[`rr_${k}_stop`] = `RR ฝั่ง${l}: จุดตัดขาดทุน`;
+  FIELDS[`rr_${k}_target`] = `RR ฝั่ง${l}: เป้าหมาย`;
+  FIELDS[`rr_${k}_risk_pct`] = `RR ฝั่ง${l}: ระยะตัดขาดทุน (%)`;
+}
+
 export const TRENDLINE_FIELDS = new Set(Object.keys(FIELDS).filter(f => /^(sup_|res_|support_break|resistance_break)/.test(f)));
 export const SWING_FIELDS = new Set(["swing_high_pct", "swing_low_pct"]);
 export const CONSOLIDATION_FIELDS = new Set(["cons_bars", "cons_width_pct"]);
+export const RR_FIELDS = new Set(Object.keys(FIELDS).filter(f => f.startsWith("rr_")));
 // Divergence between price and RSI/MACD. (Fields that start with "div_" are dividends.)
 export const DIVERGENCE_FIELDS = new Set(Object.keys(FIELDS).filter(f => /^(osc|rsi|macd)_(bull|bear)_div$/.test(f)));
 export const QUICK_FIELDS = new Set(["price", "change_pct", "turnover"]);
@@ -56,13 +64,14 @@ export const QUICK_FIELDS = new Set(["price", "change_pct", "turnover"]);
 // Categories shown in the page; each one has its own colour in style.css ([data-group]).
 export const GROUPS = {
   price: "ราคา วอลุ่ม EMA", macd: "MACD", rsi: "RSI", diverge: "ไดเวอร์เจนซ์", swing: "สวิงไฮ / สวิงโล",
-  cons: "คอนโซลิเดชัน", trend: "เทรนไลน์", dividend: "ปันผล",
+  cons: "คอนโซลิเดชัน", trend: "เทรนไลน์", rr: "RR ความคุ้มค่า", dividend: "ปันผล",
 };
 export function groupOf(field) {
   if (DIVERGENCE_FIELDS.has(field)) return "diverge";
   if (TRENDLINE_FIELDS.has(field)) return "trend";
   if (SWING_FIELDS.has(field)) return "swing";
   if (CONSOLIDATION_FIELDS.has(field)) return "cons";
+  if (RR_FIELDS.has(field)) return "rr";
   if (field.startsWith("div_")) return "dividend";
   if (field.startsWith("macd")) return "macd";
   if (field.startsWith("rsi")) return "rsi";

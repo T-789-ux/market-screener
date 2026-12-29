@@ -85,4 +85,8 @@ export const PRESETS = [
     conditions: [{ field: "cons_bars", op: ">=", value: 20, tf: HIGH_TFS }, { field: "turnover", op: ">=", value: 1e6 }] },
   { name: "หุ้นไทย: คอนโซลิเดชัน 4H, 1D หรือ 1W", market: "th", interval: "1d", sort: "turnover",
     conditions: [{ field: "cons_bars", op: ">=", value: 20, tf: HIGH_TFS }, { field: "turnover", op: ">=", value: 2e7 }] },
+  { name: "คริปโต: RR ฝั่งซื้อ 2 เท่าขึ้นไป 1D", market: "crypto", interval: "1d", sort: "rr_long",
+    conditions: [{ field: "rr_long", op: ">=", value: 2, tf: "1d" }, { field: "turnover", op: ">=", value: 1e6 }] },
+  { name: "หุ้นไทย: RR ฝั่งซื้อ 2 เท่าขึ้นไป 1D", market: "th", interval: "1d", sort: "rr_long",
+    conditions: [{ field: "rr_long", op: ">=", value: 2, tf: "1d" }, { field: "turnover", op: ">=", value: 2e7 }] },
 ];
