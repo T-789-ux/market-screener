@@ -69,7 +69,7 @@ high) (`web/js/divergence.js`). The chart draws the line on the candles and on t
 Crypto and Thai stocks only.
 
 "คอนโซลิเดชัน" (`cons_bars >= 20`) finds price moving sideways in a box up to the latest closed bar. The quick choices
-cover 4h, 1d, 1w (ticking several means all of them) or any one of the three, each with its own minimum number of bars (10 to 200, default 20); the condition list takes any timeframe. The box
+cover 1h, 4h, 1d, 1w (ticking several means all of them) or any one of the four, each with its own minimum number of bars (10 to 200, default 20); the condition list takes any timeframe. The box
 is the longest one of 10 to 200 bars whose Choppiness Index is at least 61.8, where price has gone between the top and
 bottom quarter at least four times taking turns, and the last close is still inside the box of the bars before it
 (`web/js/consolidation.js`). `cons_bars` is its length, so `cons_bars <= 50` sets a maximum, and `cons_width_pct`

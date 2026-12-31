@@ -1,4 +1,4 @@
-import { ANY_TF, CONSOLIDATION_FIELDS, DIVERGENCE_FIELDS, FIELDS, GROUPS, HIGH_TFS, RR_FIELDS, SWING_FIELDS, TRENDLINE_FIELDS, groupOf, matchesMulti, matchesQuick, neededTimeframes, tfsOf, uses } from "./conditions.js";
+import { ANY_TF, CONSOLIDATION_FIELDS, DIVERGENCE_FIELDS, FIELDS, FROM_1H_TFS, GROUPS, HIGH_TFS, RR_FIELDS, SWING_FIELDS, TRENDLINE_FIELDS, groupOf, matchesMulti, matchesQuick, neededTimeframes, tfsOf, uses } from "./conditions.js";
 import * as crypto from "./crypto.js";
 import * as stocks from "./stocks.js";
 import { PRESETS } from "./presets.js";
@@ -13,7 +13,7 @@ const MARKETS = {
   us: { label: "หุ้นอเมริกา - NYSE/Nasdaq (ดีเลย์ 15 นาที)", intervals: stocks.INTERVALS },
 };
 const TF_CHOICES = [["", "ไทม์เฟรมหลัก"], ["15m", "15m"], ["1h", "1h"], ["4h", "4h"], ["1d", "1d"], ["1w", "1w"],
-                    ["1d|1w", "1d หรือ 1w"], ["1h|1d", "1h หรือ 1d"], [HIGH_TFS, "4h, 1d หรือ 1w"], [ANY_TF, "ไทม์เฟรมใดก็ได้"]];
+                    ["1d|1w", "1d หรือ 1w"], ["1h|1d", "1h หรือ 1d"], [HIGH_TFS, "4h, 1d หรือ 1w"], [FROM_1H_TFS, "1h, 4h, 1d หรือ 1w"], [ANY_TF, "ไทม์เฟรมใดก็ได้"]];
 const OPS = [">", ">=", "<", "<=", "="];
 const QUICK = ["price", "change_pct", "turnover"];
 const NO_TF = f => QUICK.includes(f) || f.startsWith("div_");
@@ -138,9 +138,9 @@ const isSwing = (c, kind, tf) => c.field === `swing_${kind}_pct` && c.value === 
 // Divergence between price and RSI, MACD or either ("osc"): "rsi_bull_div = 1" or "rsi_bear_div = 1".
 const DIV_OSCS = ["osc", "rsi", "macd"], DIV_TFS = [...QUICK_TFS, ANY_TF];
 const isDiv = (c, osc, tf) => (c.field === `${osc}_bull_div` || c.field === `${osc}_bear_div`) && c.op === "=" && c.value === 1 && (c.tf || $("interval").value) === tf;
-// Consolidation of at least N bars: "cons_bars >= N" on one timeframe, or on any of 4h, 1d and 1w.
+// Consolidation of at least N bars: "cons_bars >= N" on one timeframe, or on any of 1h, 4h, 1d and 1w.
 const CONS_DEFAULT = 20;
-const CONS_TFS = [["4h", "4h"], ["1d", "1d"], ["1w", "1w"], [HIGH_TFS, "อันใดอันหนึ่ง"]];
+const CONS_TFS = [["1h", "1h"], ["4h", "4h"], ["1d", "1d"], ["1w", "1w"], [FROM_1H_TFS, "อันใดอันหนึ่ง"]];
 const isCons = (c, tf) => c.field === "cons_bars" && c.op === ">=" && typeof c.value === "number" && (c.tf || $("interval").value) === tf;
 // Risk/reward of at least N: "rr_long >= N" (buy) or "rr_short >= N" (sell), the number can be changed.
 const RR_DEFAULT = 2, RR_TFS = [...QUICK_TFS, ANY_TF];
