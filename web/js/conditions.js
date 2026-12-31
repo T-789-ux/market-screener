@@ -100,7 +100,8 @@ export function uses(conds, sort, fields) {
 // A condition may carry `tf`: "" (the screen's timeframe), one timeframe ("1h"),
 // or several joined by "|" ("1d|1w"), which passes if it holds on any of them.
 export const ANY_TF = "15m|1h|4h|1d|1w";
-export const HIGH_TFS = "4h|1d|1w";
+export const HIGH_TFS = "4h|1d|1w"; // kept for screens saved before 1h was added to consolidation
+export const FROM_1H_TFS = "1h|4h|1d|1w";
 export const tfsOf = (c, main) => (c.tf || main).split("|");
 
 export function neededTimeframes(conds, main) {
